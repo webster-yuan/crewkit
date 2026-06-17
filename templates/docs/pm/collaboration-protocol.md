@@ -2,6 +2,10 @@
 
 > 定义并行 Worker (Architect ↔ UX) 之间的接口对齐方式和冲突仲裁机制。
 > PM 是唯一仲裁者，Worker 间不允许私下达成冲突约定。
+>
+> **v0.6.0+**: Architect 的"怎么思考"由 ECC `code-architect` agent 提供。
+> 协作协议不变，但 Architect 产出由 ECC agent 自动生成，接口边界段更完整。
+> ECC 映射详见 `references/ecc-integration.md`。
 
 ---
 

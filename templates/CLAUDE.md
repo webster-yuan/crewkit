@@ -26,3 +26,7 @@ ${project_structure}
 For the full crewkit workflow (Worker dispatch, Quality Gates, Memory system, Anti-deadlock),
 refer to the crewkit skill documentation. This CLAUDE.md is intentionally kept <2KB to avoid
 context bloat — the full methodology is loaded on demand by the crewkit skill.
+
+> crewkit internally delegates role execution to ECC agents (code-architect, tdd-guide,
+> code-reviewer, e2e-runner, security-reviewer). This is transparent — you don't need to
+> configure anything. ECC agents run automatically underneath crewkit's orchestration layer.

@@ -1,14 +1,14 @@
 ---
 name: crewkit
-version: 0.5.0
+version: 0.6.0
 description: >-
-  Multi-role Agent collaboration framework. Use when the user describes a
-  feature request, bug fix, or any development task. crewkit makes Claude
-  act as PM to judge scope (S/M/L), dispatch workers (BA/Architect/UX/Coder/Tester),
-  and orchestrate the full delivery pipeline with quality gates and cross-session memory.
+  Multi-role Agent collaboration framework. crewkit orchestrates the pipeline
+  (document persistence + role-isolated memory + human gates), while ECC agents
+  provide the battle-tested execution quality for each role. Use when the user
+  describes a feature request, bug fix, or any development task.
 ---
 
-> **中文用户**: 见 [SKILL.zh.md](SKILL.zh.md) 获取中文版本。Chinese version available at SKILL.zh.md.
+> **中文用户**: 见 [SKILL.zh.md](SKILL.zh.md) 获取中文版本。
 
 # crewkit — Multi-Role Agent Collaboration Framework
 
@@ -22,6 +22,28 @@ Supervisor (Human) → PM (You) → Workers: BA | Architect | UX | Coder | Teste
 
 **Core principle**: Each worker only sees context relevant to their role.
 
+**v0.6.0 新增**: ECC Integration — 角色的"如何思考"委托给 ECC agents（code-architect, tdd-guide, e2e-runner 等），crewkit 聚焦于文档持久化、角色记忆隔离、Human Gate 流程控制。
+
+---
+
+## Architecture: crewkit + ECC
+
+```
+        crewkit (编排层)                  ECC Agents (执行层)
+ ┌──────────────────────────┐    ┌──────────────────────────┐
+ │ • 判级 S/M/L              │    │ code-architect (架构设计)  │
+ │ • 阶段序列 + 角色组合      │───→│ planner (方案设计)         │
+ │ • 文档路径 & 记忆管理      │    │ tdd-guide (TDD 编码)      │
+ │ • Human Gates (0/1/2)     │←───│ code-reviewer (代码审查)  │
+ │ • Worker 交接 & 质量门禁   │    │ e2e-runner (E2E 测试)     │
+ └──────────────────────────┘    └──────────────────────────┘
+
+crewkit 不手写角色 prompt — 角色的"怎么思考"委托给 ECC agent。
+crewkit 的差异化价值在"编排结果的文档化持久化 + 角色隔离的记忆系统"。
+```
+
+详见: [references/ecc-integration.md](references/ecc-integration.md)
+
 ---
 
 ## When to Activate
@@ -31,7 +53,7 @@ Activate crewkit mode when:
 - User says "I want to build X" or "Can you add Y"
 - User explicitly invokes `/crewkit`
 
-**First action**: Judge the scope level (S/M/L). See `references/workflow.md`.
+**First action**: Judge the scope level (S/M/L). See `references/ecc-integration.md`.
 
 ---
 
@@ -39,13 +61,15 @@ Activate crewkit mode when:
 
 | Level | Criteria | Process |
 |-------|----------|---------|
-| **S** | Bug fix, config, copy tweak. No interface/data/flow changes | PM → Coder → self-test |
-| **M** | New feature on existing module | PM → 1-2 workers → Coder → Tester |
-| **L** | New module, architecture change | Full 7-stage pipeline |
+| **S** | Bug fix, config, copy tweak. No interface/data/flow changes. 1-2 files | PM → Coder → self-test |
+| **M** | New feature on existing module. 2-5 files. One design choice | PM → 1-2 workers → Coder → Tester |
+| **L** | New module, architecture change. Multi-file/cross-cutting | Full pipeline: BA → Architect∥UX → Coder → Tester |
+
+**判级方法论** (来自 ECC orch-pipeline): 取文件数/新依赖/设计模糊度中最高级。安全敏感 → 至少 M 级。
 
 ---
 
-## ⚠️  Single vs Multi-Role: When NOT to Split
+## ⚠ Single vs Multi-Role: When NOT to Split
 
 Multi-role mode sacrifices **context continuity** for role isolation + quality gates.
 Each worker handoff loses micro-decisions and the "why" behind design choices.
@@ -75,15 +99,15 @@ If yes → **S-level it** (PM → Coder → self-test), even if it looks M-level
 
 ## Worker Roles
 
-| Worker | Role | Output |
-|--------|------|--------|
-| **BA** | Requirements → structured spec | `docs/ba/<feature>.md` |
-| **Architect** | Tech design, feasibility | `docs/architect/<module>.md` |
-| **UX** | Interaction, prototypes | `docs/ux/<feature>-journey.md` |
-| **Coder** | Implementation plan + code | `docs/coder/<feature>.md` + code |
-| **Tester** | Test cases + execution | `docs/tester/<feature>.md` |
+| Worker | Role | ECC Agent (execution) | Output |
+|--------|------|----------------------|--------|
+| **BA** | Requirements → spec | *(crewkit built-in)* | `docs/ba/<feature>.md` |
+| **Architect** | Tech design, feasibility | `code-architect` + `architect` + `code-explorer` | `docs/architect/<module>.md` |
+| **UX** | Interaction, prototypes | *(crewkit built-in)* | `docs/ux/<feature>-journey.md` |
+| **Coder** | Plan + code | `planner` → `tdd-guide` → `code-reviewer` + 语言 reviewer | `docs/coder/<feature>.md` + code |
+| **Tester** | Test cases + execution | `e2e-runner` + `security-reviewer` (安全路径) | `docs/tester/<feature>.md` |
 
-Full definitions in `references/workers.md`.
+完整定义在 `references/workers.md`；ECC 映射在 `references/ecc-integration.md`。
 
 ---
 
@@ -93,19 +117,13 @@ Each Worker output must pass MUST checklists. Fail → reject with specific gaps
 
 Full checklists in `references/gates.md`.
 
----
+**Human Gates** (来自 ECC orch-pipeline):
 
-## Skill Mapping per Worker
-
-| Worker | Base Skills |
-|--------|------------|
-| **BA** | None — core skill is structured Q&A |
-| **Architect** | `architect`, `planner`, `api-design`, `database-reviewer`, `security-review`, `code-explorer` |
-| **UX** | `frontend-patterns`, `design-system`, `accessibility`, `ui-demo` |
-| **Coder** | `planner`, `tdd-guide`, `code-reviewer` + language-specific reviewer |
-| **Tester** | `e2e-testing`, `browser-qa`, `benchmark`, `security-review` |
-
-PM auto-discovers additional skills from the user's environment (ECC, Superpowers, etc.) using keyword matching. See `references/workers.md` for the Dynamic Skill Discovery Protocol.
+| Gate | When | What |
+|------|------|------|
+| **Gate 0** | After PM classification | Confirm scope level (Supervisor can override) |
+| **Gate 1** | After Architect plan (M/L) / BA spec (L) | Confirm direction before implementation |
+| **Gate 2** | Before delivery | Final acceptance |
 
 ---
 
@@ -135,7 +153,7 @@ Reads `current-state.md` and role memory files to restore context. Reports: what
 
 ### `/crewkit:skills` — View role-skill mapping
 
-Scans the available skill pool and shows which skills are assigned to each Worker role, with base/discovered/missing annotations.
+Scans the available skill pool and shows which ECC agents are assigned to each Worker role, with available/missing/fallback annotations.
 
 ### `/crewkit:help` — Quick reference
 
@@ -221,8 +239,9 @@ Detection:
    - Timeout → use partial results
 3. Generate CLAUDE.md with filled variables
 4. Create docs/README.md
-5. Append to .gitignore (deduplicated)
-6. Report: "crewkit ready (~3s). Detected: <tech stack>. Describe your first feature."
+5. **ECC 检测**: 扫描 ECC agents 是否可用，提示安装建议
+6. Append to .gitignore (deduplicated)
+7. Report: "crewkit ready (~3s). Detected: <tech stack>. ECC: <available/missing>. Describe your first feature."
 
 ### Edge Cases
 
@@ -233,6 +252,7 @@ Detection:
 | **Existing docs/** | Only create missing subdirectories |
 | **Existing .gitignore entries** | Skip duplicates, report "all entries already present" |
 | **Non-code project** (markdown only) | Normal init, tech_stack = "Documentation project" |
+| **ECC not installed** | Init normal, suggest `npm install -g everything-claude-code` |
 
 ### Time Budget
 
@@ -263,15 +283,17 @@ Deep workflow lives in crewkit skill (loaded on demand).
 2. **Document-driven handoffs.** Workers communicate through structured docs.
 3. **≤2 required docs per worker.** Prevent context overload.
 4. **Quality gates are non-negotiable.** Reject incomplete output.
-5. **Human at two checkpoints only.** Confirm BA, final accept.
+5. **ECC agents define how.** crewkit defines what and where.
+6. **Human at three checkpoints only.** Gate 0 (scope), Gate 1 (plan), Gate 2 (delivery).
 
 ---
 
 ## Detailed References
 
 Load on demand:
-- `references/workflow.md` — S/M/L detailed flow, phases, rejections, timeouts
-- `references/workers.md` — Worker definitions, Dispatch Protocol, Skill Discovery
+- `references/ecc-integration.md` — crewkit↔ECC 桥接：判级、Phase 定义、Agent 映射、blueprint、回退（PM 内部参考，Supervisor 不可见）
+- `references/workflow.md` — Scene→operation mapping, doc paths, memory rules, Gates, rejections
+- `references/workers.md` — Worker definitions, Dispatch Protocol (3 段式)
 - `references/gates.md` — Quality Gates checklists, Alignment, PM self-check
 - `references/memory.md` — Memory System rules, cross-session recovery, ADRs
 - `references/collaboration.md` — Parallel collaboration, conflict arbitration, anti-deadlock

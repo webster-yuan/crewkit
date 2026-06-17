@@ -1,5 +1,8 @@
 # 算法开发角色库
 
+> 参考模型，非执行流水线。crewkit 标准流水线（PM→BA→Architect→UX→Coder→Tester）通过 ECC agents 执行，
+> 本文档提供的角色拆分可作为特定算法项目的团队结构参考。
+
 ## 角色定义
 
 ### 算法研究员
