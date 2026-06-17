@@ -7,25 +7,13 @@
 
 ---
 
-## 🧭 使用前决策：我该用什么？
+## 🧭 什么时候用 crewkit
 
-> 打开 Claude Code 之前，用这个表判断。
+crewkit 适用于**功能开发和架构变更**——那些"把需求搞对"比"把代码写快"更重要的场景。一行修复、配置调整之类的小改动，跳过即可——不需要 PM 流水线。
 
-| 你的任务 | 推荐组合 | 一句话原因 |
-|---------|---------|-----------|
-| 修 Bug、改配置、小调整（≤2 文件） | **只用 ECC** | 不需要流程纪律，别引入调度开销 |
-| 日常小改动、代码巡检 | **只用 ECC** | 轻量，安全带就够 |
-| 新功能、需求明确、改动适中 | **单会话** 或 **crewkit + Superpowers** | 上下文能装下就单会话，更快 |
-| 新模块、架构重构、跨模块改动 | **crewkit + Superpowers** | 需要文档链 + 跨会话恢复 + 审计 |
-| 需求模糊、需要先澄清再动手 | **crewkit + Superpowers** | BA 阶段逼你问清楚 |
-| 多人协作、需防流氓代码 | **crewkit** | `/crewkit:review` 审计未文档化的改动 |
+crewkit 内部委托 ECC agents（code-architect、tdd-guide、code-reviewer、e2e-runner、security-reviewer）执行角色。你透明获得经过大量测试的执行质量。
 
-**不管你选哪个：ECC 的安全底线永远开着（但跟 crewkit 同时用时关闭 Instincts）。**
-
-> 为什么？详见 [crewkit 在 Agent 生态系统中的定位](#crewkit-在-agent-生态系统中的定位)。
-
----
-
+完整架构见 [crewkit 在 Agent 生态系统中的定位](#crewkit-在-agent-生态系统中的定位)。
 ## 为什么是 SKILL 而不是 CLAUDE.md
 
 ### 按需加载，不常驻上下文
@@ -123,67 +111,62 @@ Claude Code: 自动触发 code-explorer 搜索代码
 
 ## crewkit 在 Agent 生态系统中的定位
 
-### ECC vs crewkit：防止犯错 vs 确保做对
+### crewkit + ECC 如何协作（v0.6.0+）
 
-| | ECC | crewkit + Superpowers |
+crewkit v0.6.0 在架构层面集成了 ECC：
+
+```
+crewkit (编排 + 文档持久化)
+  ├── PM 判级、Gate 控制、记忆管理
+  ├── 文档路径 + 章节模板（docs/ba/, docs/architect/...）
+  └── 内部委托角色执行
+         ↓
+ECC agents (角色执行引擎)
+  ├── code-architect → Architect 角色的"怎么思考"
+  ├── tdd-guide     → Coder 的 RED-GREEN-REFACTOR
+  ├── code-reviewer → 置信度过滤的代码审查
+  ├── e2e-runner    → Tester 的测试执行
+  └── security-reviewer → 安全路径自动触发
+```
+
+**crewkit 不手写角色 prompt** — 角色的"怎么思考"完全由 ECC agents 提供。
+crewkit 专注差异化价值：文档持久化、角色隔离记忆、Human Gate 流程控制。
+
+### 架构决策：为什么这样设计
+
+| 设计决策 | 说明 |
+|---|---|
+| **角色执行引擎** | ECC agents（code-architect、tdd-guide、code-reviewer、e2e-runner、security-reviewer）— 经过大量社区测试 |
+| **编排逻辑** | ECC orch-pipeline Phase 0-6 + 5 种 operation type（add/change/fix/refactor/mvp）|
+| **日程规划** | L 级需求自动调用 ECC blueprint 生成 step 计划 + 依赖图 |
+| **crewkit 增值** | 文档持久化（路径 + 章节模板）+ 角色隔离记忆 + Human Gates + 质量门禁 |
+| **用户体验** | 只需用 crewkit，ECC 内部透明运行 — 无感知 |
+
+### ECC vs crewkit：两个不同层级
+
+| | ECC | crewkit |
 |---|---|---|
-| **目标** | 防止 Agent **出错** | 确保 Agent **做对** |
-| **手段** | 安全护栏（Hooks、Instincts、Security） | 流程纪律（PM 调度、Quality Gates、文档链） |
-| **比喻** | 安全带——每次都要系 | 导航——去陌生地方才开 |
-| **最佳场景** | 日常小改动、Bug 修复、代码巡检 | 新模块、架构重构、需求模糊、跨会话大任务 |
-| **对 Agent 的态度** | 「别乱删文件」 | 「先想清楚要什么再动手」 |
+| **是什么** | Agent 工具集（agents + skills + hooks） | 编排协议（PM dispatch + 文档链 + 记忆） |
+| **解决的问题** | Agent 执行质量（怎么写好代码） | 流程正确性（怎么不做错需求） |
+| **机制** | 安全护栏 + 专业 agents | 流程纪律 + 文档驱动交接 |
+| **比喻** | 引擎 — 提供动力 | 导航 — 决定路线 |
+| **v0.6.0 关系** | 被 crewkit 内部调用 | 调用 ECC agents 作为执行引擎 |
 
-**两者是互补的，不是替代关系。** ECC 保证 Agent 不搞破坏，crewkit 保证 Agent 产出高质量。
+**ECC 和 crewkit 不再是二选一。crewkit 是上层，ECC 是下层。用 crewkit 就自动用了 ECC。**
 
-### 为什么 ECC + crewkit 直接叠加会冲突
+### 使用场景速查
 
-ECC 和 crewkit 是**两个调度者**，没有互操作协议：
-
-```
-ECC 的 Instincts 拦截工具调用
-  → crewkit Worker 无法应答 hooks
-    → 流水线卡死
-
-ECC 的自动 Skills 注入
-  → crewkit Worker 的上下文被污染
-    → 角色隔离设计被打破
-
-ECC 的 Memory 与 crewkit 的 Memory
-  → 两个系统互不知情
-    → 经验碎片化
-```
-
-**结论**：ECC + crewkit 同时开启会互相削弱，不是增强。
-
-### 最佳组合：crewkit + Superpowers（零冲突）
-
-```
-crewkit（调度层）   —— PM 决定谁做什么、用什么技能
-Superpowers（技能层） —— 被动技能库，crewkit 说用哪个才用哪个
-Claude Code（运行时） —— 执行，不做额外调度
-```
-
-**Superpowers 适配 crewkit 的原因**：
-- ❌ 无 Hooks/Instincts → 不拦截 Worker 操作
-- ❌ 无自动 Skills 注入 → 不污染 Worker 上下文
-- ❌ 无独立 Memory → 不产生碎片
-- ✅ 纯技能集合 → crewkit 的 Dynamic Skill Discovery 直接从 Superpowers 挑技能
-
-### 实际使用建议
-
-| 场景 | 推荐组合 | 原因 |
+| 场景 | 推荐方案 | 原因 |
 |------|---------|------|
-| S 级（Bug fix、配置调整） | **只用 ECC** | 不需要流程纪律，安全带就够 |
+| S 级（Bug fix、配置调整） | **只用 ECC** | 不需要流程纪律 |
 | 日常小改动 | **只用 ECC** | 轻量，不引入调度开销 |
-| M 级（新功能、需求明确） | **crewkit + Superpowers** 或 **单会话** | 视上下文能否装下，优先单会话 |
-| L 级（新模块、架构重构） | **crewkit + Superpowers** | 需要文档链、跨会话、审计 |
-| 任何场景 | **ECC 始终在线**（安全底线） | 但不能跟 crewkit 同时开启 Instincts |
+| M 级（新功能、需求明确） | **crewkit** 或 **单会话** | 视上下文能否装下，优先单会话 |
+| L 级（新模块、架构重构） | **crewkit** | 需要文档链、跨会话、审计 |
+| 任何用 crewkit 的场景 | **ECC agents 内部运行** | 透明 — 你不需要配置任何东西 |
 
 ### 一句话总结
 
-> **ECC 是安全带，每次开车都要系。crewkit 是导航，去陌生城市才开。Superpowers 是地图数据，导航要用的时候随时取。**
-
----
+> **ECC 是引擎 — crewkit 是导航。你不用二选一，你同时用两个开车。**
 
 ## 安装
 
@@ -402,6 +385,17 @@ git clone https://github.com/YOUR_USERNAME/crewkit.git
 cd crewkit
 # SKILL.md 是主文件，templates/ 是脚手架
 ```
+
+## 版本历史
+
+| 版本 | 初始化 | 用时 | 说明 |
+|------|--------|------|------|
+| **v0.6.0** | Fast+ | <1s | ECC Integration — 角色执行委托给 ECC agents（code-architect、tdd-guide、code-reviewer、e2e-runner、security-reviewer） |
+| **v0.5.0** | Fast+ | <1s | 生态定位 + `/crewkit:review` 审计命令 + 使用指南 |
+| **v0.4.0** | Fast+ | <1s | 命令（status/resume/help）、自动检测、skill 检查、版本追踪 |
+| **v0.3.0** | Fast | <1s | 仅目录结构 + 2 个核心文件 |
+| **v0.2.0** | Standard | ~6s | 完整模板 + 参考文档（35 个文件） |
+| **v0.1.0** | Full | ~15s | 完整复制含记忆模板 |
 
 ## License
 

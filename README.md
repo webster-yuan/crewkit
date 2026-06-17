@@ -9,22 +9,13 @@
 
 ---
 
-## 🧭 Before You Start: What Should I Use?
+## 🧭 When to Use crewkit
 
-> Read this table **before** opening Claude Code.
+crewkit is for **feature work and architectural changes** — anything where getting the requirements right matters more than writing the code fast. For one-line fixes and config tweaks, skip it — you don't need a PM pipeline.
 
-| Your Task | Recommended | Why |
-|-----------|------------|-----|
-| Bug fix, config tweak, small change (≤2 files) | **ECC only** | No process discipline needed, skip scheduling overhead |
-| Daily small edits, code inspection | **ECC only** | Lightweight, seatbelt is enough |
-| New feature, clear requirements, moderate scope | **Single session** or **crewkit + Superpowers** | Single session if context fits — it's faster |
-| New module, architecture refactor, cross-module | **crewkit + Superpowers** | Needs document chain + cross-session recovery + audit trail |
-| Vague requirements, need clarification first | **crewkit + Superpowers** | BA phase forces you to figure out what you want |
-| Multi-dev collaboration, need rogue-code detection | **crewkit** | `/crewkit:review` audits undocumented changes |
+crewkit internally delegates role execution to ECC agents (code-architect, tdd-guide, code-reviewer, e2e-runner, security-reviewer). You get battle-tested execution quality transparently.
 
-**No matter what you pick: keep ECC's safety baseline on (but disable Instincts when using crewkit).**
-
-> Why? See [crewkit in the Agent Ecosystem](#crewkit-in-the-agent-ecosystem).
+See [crewkit in the Agent Ecosystem](#crewkit-in-the-agent-ecosystem) for the full architecture.
 
 ---
 
@@ -80,7 +71,7 @@ crewkit is fundamentally a thinking framework. BA forces you to ask "what does t
 Two weeks later, `docs/architect/` tells you *why* solution B was chosen over A — trade-off matrices, pros/cons, rationale. You don't just know "we picked B," you remember "what we were weighing at the time."
 
 ### 8. Delegation Safety Net
-The 5-part Dispatch Protocol (identity + input + deliverable + discipline + delivery) is insurance against silent failure. Sub-agents can't ask questions or read memory — a single missing detail produces garbage. This template ensures every Worker gets complete task context.
+The 3-part Dispatch Protocol (role identity + output spec + delivery requirements) is insurance against silent failure. Sub-agents can't ask questions or read memory — a single missing detail produces garbage. This template ensures every Worker gets complete task context.
 
 ### 9. Structured Docs > Auto-Compression Summaries
 
@@ -101,23 +92,15 @@ For L-level tasks that would trigger auto-compression, crewkit's documents are t
 
 ## Known Limitations
 
-### Role Weight Conflict: crewkit vs Claude Code Built-in Agents
+### Skill Layer vs Infrastructure Layer
 
-crewkit's role definitions live in the **Skill layer (prompt layer)**. Claude Code's built-in agents (e.g., `code-explorer`, `plan-agent`) live in the **infrastructure layer**. There is no weight declaration mechanism between them.
+crewkit runs in the **Skill layer (prompt layer)**. Claude Code's runtime (auto-subagents, context compaction, hook system) runs in the **infrastructure layer**. There is no weight declaration mechanism between them.
 
-```
-crewkit:     PM dispatches Architect for technical research
-                 ↓ CONFLICT
-Claude Code:  Auto-triggers code-explorer to search the codebase
-```
+**v0.6.0 improvement**: crewkit now delegates role execution to ECC agents, which are properly registered Claude Code agents. This reduces (but doesn't eliminate) conflicts — ECC agents have a defined place in Claude Code's agent registry, unlike ad-hoc prompt-based approaches.
 
-**Symptom**: During the Architect phase, code-explorer may bypass PM and intervene directly. Two agents do the same work, potentially producing inconsistent results.
-
-**Why we can't fix it**:
-- **Soft constraint** (prompt hints, CLAUDE.md rules) → just suggestions, zero enforcement
-- **Hard constraint** (disable auto-subagents) → cripples Claude Code's core capabilities
-
-This is a fundamental limitation of the Skill layer: crewkit can only **suggest** what Claude should do, not **prevent** Claude Code's runtime behavior.
+**Remaining concern**:
+- Claude Code may auto-trigger built-in agents (e.g., `code-explorer`) during crewkit-managed phases
+- crewkit relies on prompt-level hints to suppress this — no hard enforcement mechanism
 
 **Current mitigation**: PM adds an extra gate-check after each Worker completes: "Did any built-in agent interfere?" If yes, record it in the Worker's memory.
 
@@ -125,67 +108,62 @@ This is a fundamental limitation of the Skill layer: crewkit can only **suggest*
 
 ## crewkit in the Agent Ecosystem
 
-### ECC vs crewkit: Prevent Mistakes vs Ensure Correctness
+### How crewkit + ECC Work Together (v0.6.0+)
 
-| | ECC | crewkit + Superpowers |
+crewkit v0.6.0 integrates with ECC at the architecture level:
+
+```
+crewkit (编排 + 文档持久化)
+  ├── PM 判级、Gate 控制、记忆管理
+  ├── 文档路径 + 章节模板（docs/ba/, docs/architect/...）
+  └── 内部委托角色执行
+         ↓
+ECC agents (角色执行引擎)
+  ├── code-architect → Architect 角色的"怎么思考"
+  ├── tdd-guide     → Coder 的 RED-GREEN-REFACTOR
+  ├── code-reviewer → 置信度过滤的代码审查
+  ├── e2e-runner    → Tester 的测试执行
+  └── security-reviewer → 安全路径自动触发
+```
+
+**crewkit 不手写角色 prompt** — 角色的"怎么思考"完全由 ECC agents 提供。
+crewkit 专注差异化价值：文档持久化、角色隔离记忆、Human Gate 流程控制。
+
+### Architecture Decisions
+
+| Design Decision | Detail |
+|---|---|
+| **Role execution engine** | ECC agents (code-architect, tdd-guide, code-reviewer, e2e-runner, security-reviewer) — community battle-tested |
+| **Orchestration logic** | ECC orch-pipeline Phase 0-6 + 5 operation types (add/change/fix/refactor/mvp) |
+| **L-level planning** | ECC blueprint auto-generates step plan + dependency graph |
+| **crewkit added value** | Document persistence (paths + templates) + role-isolated memory + Human Gates + quality gates |
+| **User experience** | Use crewkit only — ECC runs transparently underneath |
+
+### ECC vs crewkit: Two Different Layers
+
+| | ECC | crewkit |
 |---|---|---|
-| **Goal** | Prevent Agent **errors** | Ensure Agent **gets it right** |
-| **Mechanism** | Safety guardrails (Hooks, Instincts, Security) | Process discipline (PM dispatch, Quality Gates, document chain) |
-| **Metaphor** | Seatbelt — wear it every drive | Navigation — use it for unfamiliar routes |
-| **Best for** | Daily tweaks, bug fixes, code inspection | New modules, architecture refactors, vague requirements, cross-session tasks |
-| **Attitude to Agent** | "Don't delete things recklessly" | "Think before you act" |
+| **是什么** | Agent 工具集（agents + skills + hooks） | 编排协议（PM dispatch + 文档链 + 记忆） |
+| **解决的问题** | Agent 执行质量（怎么写好代码） | 流程正确性（怎么不做错需求） |
+| **机制** | Safety guardrails + specialized agents | Process discipline + document-driven handoffs |
+| **比喻** | 引擎 — 提供动力 | 导航 — 决定路线 |
+| **v0.6.0 关系** | 被 crewkit 内部调用 | 调用 ECC agents 作为执行引擎 |
 
-**They are complementary, not competing.** ECC prevents Agent from doing damage. crewkit ensures Agent produces high-quality output.
-
-### Why ECC + crewkit Conflict When Stacked Directly
-
-ECC and crewkit are **two schedulers** with no interoperability protocol:
-
-```
-ECC Instincts intercept tool calls
-  → crewkit Workers can't respond to hooks
-    → Pipeline deadlocks
-
-ECC auto-loads Skills
-  → crewkit Worker context gets polluted
-    → Role isolation design breaks
-
-ECC Memory vs crewkit Memory
-  → Two systems don't know about each other
-    → Knowledge fragmentation
-```
-
-**Conclusion**: Running ECC + crewkit simultaneously weakens both, not strengthens.
-
-### Best Combo: crewkit + Superpowers (Zero Conflict)
-
-```
-crewkit (scheduling layer)  — PM decides who does what, with which skills
-Superpowers (skill layer)   — Passive skill library; crewkit picks what to use
-Claude Code (runtime)       — Executes without extra scheduling
-```
-
-**Why Superpowers fits crewkit perfectly**:
-- ❌ No Hooks/Instincts → doesn't intercept Worker operations
-- ❌ No auto-Skill injection → doesn't pollute Worker context
-- ❌ No independent Memory → doesn't fragment knowledge
-- ✅ Pure skill collection → crewkit's Dynamic Skill Discovery pulls directly from Superpowers
+**ECC 和 crewkit 不再是二选一。crewkit 是上层，ECC 是下层。用 crewkit 就自动用了 ECC。**
 
 ### When to Use What
 
 | Scenario | Recommended | Why |
 |----------|------------|-----|
-| S-level (bug fix, config) | **ECC only** | No process discipline needed, seatbelt is enough |
+| S-level (bug fix, config) | **ECC only** | No process discipline needed |
 | Daily small changes | **ECC only** | Lightweight, no scheduling overhead |
-| M-level (new feature, clear requirements) | **crewkit + Superpowers** or **single session** | Prefer single session if context fits |
-| L-level (new module, architecture refactor) | **crewkit + Superpowers** | Needs document chain, cross-session, audit trail |
-| Any scenario | **ECC always on** (safety baseline) | But disable Instincts when crewkit is active |
+| M-level (new feature, clear requirements) | **crewkit** or **single session** | Prefer single session if context fits |
+| L-level (new module, architecture refactor) | **crewkit** | Needs document chain, cross-session, audit trail |
+| Any scenario with crewkit | **ECC agents run internally** | Transparent — you don't configure anything |
 
 ### In One Line
 
-> **ECC is the seatbelt — wear it every drive. crewkit is the GPS — turn it on for unfamiliar roads. Superpowers is the map data — the GPS pulls from it when needed.**
-
----
+> **ECC is the engine — crewkit is the navigation system. You don't choose between them; you drive with both.**
 
 ## Installation
 
@@ -411,6 +389,8 @@ cd crewkit
 
 | Version | Init Mode | Init Time | Notes |
 |---------|-----------|-----------|-------|
+| **v0.6.0** | Fast+ | <1s | ECC Integration — role execution delegated to ECC agents (code-architect, tdd-guide, code-reviewer, e2e-runner, security-reviewer) |
+| **v0.5.0** | Fast+ | <1s | Ecosystem positioning + `/crewkit:review` command + usage guide |
 | **v0.4.0** | Fast+ | <1s | Commands (status/resume/help), auto-detect, skill-check, version tracking |
 | **v0.3.0** | Fast | <1s | Only directory structure + 2 core files |
 | **v0.2.0** | Standard | ~6s | Full templates + references (35 files) |

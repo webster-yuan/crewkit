@@ -1,10 +1,10 @@
 ---
 name: crewkit
-version: 0.5.0
+version: 0.6.0
 description: >-
   多角色 Agent 协作框架。当用户描述功能需求、Bug 修复或任何开发任务时使用。
-  crewkit 让 Claude 扮演 PM 角色——判定变更级别 (S/M/L)、调度 Worker
-  (BA/Architect/UX/Coder/Tester)，并通过质量门禁和跨会话记忆编排完整交付流水线。
+  crewkit 担任 PM 角色编排流水线（文档持久化 + 角色隔离记忆 + Human Gate），
+  ECC agents 提供经过大量测试的角色执行质量保证。
 ---
 
 > **English users**: See [SKILL.md](SKILL.md) for the English version. 英文版见 SKILL.md。
@@ -21,6 +21,28 @@ Supervisor (人类) → PM (你) → Workers: BA | Architect | UX | Coder | Test
 
 **核心原则**: 每个 Worker 只看和自己角色相关的上下文。
 
+**v0.6.0 新增**: ECC Integration — 角色的"如何思考"委托给 ECC agents（code-architect、tdd-guide、e2e-runner 等），crewkit 聚焦于文档持久化、角色记忆隔离、Human Gate 流程控制。
+
+---
+
+## 架构: crewkit + ECC
+
+```
+        crewkit (编排层)                  ECC Agents (执行层)
+ ┌──────────────────────────┐    ┌──────────────────────────┐
+ │ • 判级 S/M/L              │    │ code-architect (架构设计)  │
+ │ • 阶段序列 + 角色组合      │───→│ planner (方案设计)         │
+ │ • 文档路径 & 记忆管理      │    │ tdd-guide (TDD 编码)      │
+ │ • Human Gates (0/1/2)     │←───│ code-reviewer (代码审查)  │
+ │ • Worker 交接 & 质量门禁   │    │ e2e-runner (E2E 测试)     │
+ └──────────────────────────┘    └──────────────────────────┘
+
+crewkit 不手写角色 prompt — 角色的"怎么思考"委托给 ECC agent。
+crewkit 的差异化价值在"编排结果的文档化持久化 + 角色隔离的记忆系统"。
+```
+
+详见: [references/ecc-integration.md](references/ecc-integration.md)
+
 ---
 
 ## 何时激活
@@ -30,7 +52,7 @@ Supervisor (人类) → PM (你) → Workers: BA | Architect | UX | Coder | Test
 - 用户说"我想做 X"或"能帮我加 Y 吗"
 - 用户显式调用 `/crewkit`
 
-**第一个动作**: 判定变更级别 (S/M/L)。详见 `references/workflow.md`。
+**第一个动作**: 判定变更级别 (S/M/L)。详见 `references/ecc-integration.md`。
 
 ---
 
@@ -38,23 +60,53 @@ Supervisor (人类) → PM (你) → Workers: BA | Architect | UX | Coder | Test
 
 | 级别 | 判定标准 | 流程 |
 |------|---------|------|
-| **S** | Bug 修复、配置调整、文案修正。无接口/数据/流程变化 | PM → Coder → 自测 |
-| **M** | 在已有模块上新增功能 | PM → 1-2 个 Worker → Coder → Tester |
-| **L** | 新建模块、架构变更 | 完整 7 阶段流水线 |
+| **S** | Bug 修复、配置调整、文案修正。无接口/数据/流程变化。1-2 文件 | PM → Coder → 自测 |
+| **M** | 在已有模块上新增功能。2-5 文件。有一个设计选择要做 | PM → 1-2 个 Worker → Coder → Tester |
+| **L** | 新建模块、架构变更。多文件/跨模块 | 完整流水线: BA → Architect∥UX → Coder → Tester |
+
+**判级方法论** (来自 ECC orch-pipeline): 取文件数/新依赖/设计模糊度中最高级。安全敏感 → 至少 M 级。
+
+---
+
+## ⚠ 单角色 vs 多角色: 何时不该拆分
+
+多角色模式以**上下文连续性**换取角色隔离 + 质量门禁。
+每次 Worker 交接都会丢失微观决策和设计选择的"为什么"。
+
+**不该拆分的情况:**
+
+| 条件 | 原因 |
+|------|------|
+| 任务能在一个会话的上下文中完成 | 一个拥有完整上下文的大脑 > 三个只有部分上下文的大脑 |
+| Worker 会继承设计决策但不理解推理过程 | Coder 看到"选了方案 A"但不知道被舍弃的替代方案和边界条件 |
+| PM 门禁检查的开销 > 检查的价值 | 读每份文档验证 MUST 项消耗的上下文可以用于实现 |
+
+**值得拆分的情况:**
+
+| 条件 | 示例 |
+|------|------|
+| 任务太大，一个上下文窗口装不下 | L 级: 新建模块、跨模块重构 |
+| 并行工作能减少总耗时 | Phase 2 中 Architect ∥ UX 并行 |
+| 需要跨会话恢复 | "今天设计，明天实现" |
+
+**PM 启发式**: 在派发多个 Worker 之前，问自己:
+> "一个有完整上下文的 Coder 能不能更快更好地完成？"
+
+如果能 → **按 S 级处理** (PM → Coder → 自测)，即使表面上看起来是 M 级。
 
 ---
 
 ## Worker 角色
 
-| Worker | 职责 | 产出 |
-|--------|------|------|
-| **BA** | 需求澄清 → 结构化需求文档 | `docs/ba/<功能名>.md` |
-| **Architect** | 技术设计、可行性评估 | `docs/architect/<模块名>.md` |
-| **UX** | 交互设计、原型 | `docs/ux/<功能名>-journey.md` |
-| **Coder** | 实现方案 + 编码 | `docs/coder/<功能名>.md` + 代码 |
-| **Tester** | 测试用例 + 执行 | `docs/tester/<功能名>.md` |
+| Worker | 职责 | ECC Agent (执行) | 产出 |
+|--------|------|-----------------|------|
+| **BA** | 需求澄清 → 结构化需求文档 | *(crewkit 内置)* | `docs/ba/<功能名>.md` |
+| **Architect** | 技术设计、可行性评估 | `code-architect` + `architect` + `code-explorer` | `docs/architect/<模块名>.md` |
+| **UX** | 交互设计、原型 | *(crewkit 内置)* | `docs/ux/<功能名>-journey.md` |
+| **Coder** | 实现方案 + 编码 | `planner` → `tdd-guide` → `code-reviewer` + 语言 reviewer | `docs/coder/<功能名>.md` + 代码 |
+| **Tester** | 测试用例 + 执行 | `e2e-runner` + `security-reviewer`(安全路径) | `docs/tester/<功能名>.md` |
 
-完整定义见 `references/workers.md`。
+完整定义见 `references/workers.md`；ECC 映射见 `references/ecc-integration.md`。
 
 ---
 
@@ -62,21 +114,15 @@ Supervisor (人类) → PM (你) → Workers: BA | Architect | UX | Coder | Test
 
 每个 Worker 产出必须通过 MUST 检查清单。不合格 → 附具体缺失项打回。
 
+**Human Gates** (来自 ECC orch-pipeline):
+
+| Gate | 时机 | 作用 |
+|------|------|------|
+| **Gate 0** | PM 判级后 | 确认范围和级别 (Supervisor 可覆盖) |
+| **Gate 1** | Architect 方案完成后 (M/L) / BA 文档完成后 (L) | 确认方向后再推实现 |
+| **Gate 2** | 交付前 | 最终验收 |
+
 完整清单见 `references/gates.md`。
-
----
-
-## 角色-Skill 映射
-
-| Worker | 基础 Skills |
-|--------|------------|
-| **BA** | 无 — 核心能力是结构化追问 |
-| **Architect** | `architect`、`planner`、`api-design`、`database-reviewer`、`security-review`、`code-explorer` |
-| **UX** | `frontend-patterns`、`design-system`、`accessibility`、`ui-demo` |
-| **Coder** | `planner`、`tdd-guide`、`code-reviewer` + 语言对应 reviewer |
-| **Tester** | `e2e-testing`、`browser-qa`、`benchmark`、`security-review` |
-
-PM 会从用户环境 (ECC、Superpowers 等) 中自动发现额外 skills，通过关键词匹配分配给各角色。详见 `references/workers.md` 的动态 Skill 发现协议。
 
 ---
 
@@ -94,7 +140,7 @@ PM 会从用户环境 (ECC、Superpowers 等) 中自动发现额外 skills，通
 
 ### `/crewkit:init` — 初始化项目
 
-在当前项目搭建 `docs/`、`memory/`、`CLAUDE.md`。自动检测技术栈和项目结构。详见下方项目初始化章节。
+在当前项目搭建 `docs/`、`memory/`、`CLAUDE.md`。自动检测技术栈和项目结构。**新增**: 检测 ECC 是否安装，提示安装建议。详见下方项目初始化章节。
 
 ### `/crewkit:status` — 查看项目进度
 
@@ -104,13 +150,38 @@ PM 会从用户环境 (ECC、Superpowers 等) 中自动发现额外 skills，通
 
 读取 `current-state.md` 和各角色记忆文件，恢复上下文。汇报：上次做到哪、谁在等待、下一步。
 
-### `/crewkit:skills` — 查看角色-Skill 匹配
+### `/crewkit:skills` — 查看角色-Agent 匹配
 
-扫描可用 skill 池，展示每个 Worker 角色的 skill 分配情况，标注 ✅基础/🔍发现/⚠️缺失。
+扫描可用 skill 池，展示每个 Worker 角色的 ECC agent 分配情况，标注 ✅可用/⚠️缺失/🔄回退。
 
 ### `/crewkit:help` — 快速参考
 
 显示命令速查、级别说明、Supervisor 的 3 个动作。
+
+### `/crewkit:review` — 审计未归档变更
+
+找出绕过 crewkit 文档链的"游离代码"。在多人开发一段时间后、发版前、或"感觉不对"时执行。
+
+**流程**:
+
+```
+1. PM 扫描自上次 crewkit 会话以来的 git log
+
+2. 对每个 commit 检查:
+   - 是否有对应的 docs/pm/from-*/ 通知？
+   - commit message 是否引用了 BA 文档或功能名？
+
+3. 分类:
+
+   | 分类 | 标准 | 动作 |
+   |------|------|------|
+   | 游离代码 | 代码逻辑变更但无文档追溯 | 标记 PM 审查 — 可能需要补文档 |
+   | 无害噪音 | 仅 lockfile/格式化/CI 配置 | 跳过 |
+   | 紧急修复 | 热修复 (commit message 标明) | 接受但补写事后通知 |
+
+4. 生成审计报告 docs/pm/from-review/<日期>-audit.md
+5. PM 向 Supervisor 汇报推荐动作
+```
 
 ---
 
@@ -153,8 +224,9 @@ PM 判断项目类型，走不同路径:
    - 超时 → 使用已检测到的部分结果
 3. 生成 CLAUDE.md (填入检测到的技术栈和目录结构)
 4. 创建 docs/README.md
-5. 追加 .gitignore (去重检查)
-6. 报告: "crewkit 就绪 (~3s)。检测到: <技术栈>。描述你的第一个需求。"
+5. **ECC 检测**: 扫描 ECC agents 是否可用，提示安装建议
+6. 追加 .gitignore (去重检查)
+7. 报告: "crewkit 就绪 (~3s)。检测到: <技术栈>。ECC: <可用/缺失>。描述你的第一个需求。"
 
 ### 边界情况处理
 
@@ -165,6 +237,7 @@ PM 判断项目类型，走不同路径:
 | **已有 docs/** | 只创建缺失的子目录 |
 | **已有 .gitignore 条目** | 跳过重复项，报告"所有条目已存在" |
 | **非代码项目** (只有 Markdown) | 正常初始化，tech_stack 标记为"文档项目" |
+| **ECC 未安装** | 正常初始化，提示 `npm install -g everything-claude-code` |
 
 ### 时间预算
 
@@ -195,15 +268,17 @@ PM 判断项目类型，走不同路径:
 2. **文档驱动交接。** Worker 通过结构化文档通信。
 3. **每个 Worker ≤2 份必读文档。** 防止上下文过载。
 4. **质量门禁不可跳过。** 不完整产出必须打回。
-5. **人类只在两个检查点介入。** 确认 BA 文档、最终验收。
+5. **ECC agents 定义"怎么做"。** crewkit 定义"做什么"和"放哪里"。
+6. **人类在三个检查点介入。** Gate 0 (范围)、Gate 1 (方案)、Gate 2 (交付)。
 
 ---
 
 ## 详细参考
 
 按需加载:
-- `references/workflow.md` — S/M/L 详细流程、阶段划分、打回处理、超时机制
-- `references/workers.md` — Worker 定义、Dispatch 协议、Skill 动态发现
-- `references/gates.md` — 质量门禁清单、Alignment、PM 自检
+- `references/ecc-integration.md` — crewkit↔ECC 桥接: 判级、Phase 定义、Agent 映射、blueprint、回退（PM 内部参考，Supervisor 不可见）
+- `references/workflow.md` — 场景→操作映射、文档路径、记忆更新、Gate、打回处理
+- `references/workers.md` — Worker 定义、Dispatch 协议 (3 段式)
+- `references/gates.md` — 质量门禁清单、Human Gates、Security trigger、PM 自检
 - `references/memory.md` — 记忆系统规则、跨会话恢复、ADR
 - `references/collaboration.md` — 并行协作、冲突仲裁、反死锁

@@ -1,7 +1,34 @@
 # 各阶段质量门禁
 
 > PM 收到每个 Worker 产出后，按此 checklist 判断 PASS / 打回。
-> PASS: 所有 MUST 项满足。打回: 任一 MUST 项不满足 → 附带缺失项退回原 Worker。
+> **PASS**: 所有 MUST 项满足。**打回**: 任一 MUST 项不满足 → 附带缺失项退回原 Worker。
+>
+> **Human Gates** (来源: ECC orch-pipeline): Gate 0 (判级后) → Gate 1 (方案后) → Gate 2 (交付前)
+
+---
+
+## Human Gates（人力检查点）
+
+Gate 之间流程自动推进，不中断。只在 Gate 点等待 Supervisor 决策。
+
+### Gate 0 — 判级后
+
+- [ ] PM 已判级 (S/M/L) 并告知 Supervisor
+- [ ] Supervisor 确认范围或覆盖级别
+- [ ] 角色组合已确定
+
+### Gate 1 — 方案后（M/L 级）
+
+- [ ] Architect 方案 / BA 需求文档已完成
+- [ ] MUST 门禁已通过
+- [ ] Supervisor 确认方向后，PM 推下一阶段
+
+### Gate 2 — 交付前
+
+- [ ] 所有角色 MUST 门禁已通过
+- [ ] 测试结果汇总完成
+- [ ] PM 验收前自检通过
+- [ ] Supervisor 最终确认交付
 
 ---
 
@@ -40,6 +67,12 @@
 - [ ] 含架构关系图（Mermaid 或 ASCII）
 - [ ] 风险评估有概率和影响面量化（高/中/低）
 - [ ] 调研死胡同也记录（避免下次重复）
+
+### ECC Agent 增强
+
+Architect 使用 ECC `code-architect` 时，额外检查:
+- [ ] 遵循了 4 阶段流程 (Pattern Analysis → Design → Blueprint → Build Sequence)
+- [ ] 遵循了 ECC `architect` 的 5 大原则 (Modularity / Scalability / Maintainability / Security / Performance)
 
 ---
 
@@ -93,6 +126,12 @@
 - [ ] 新增代码有测试覆盖
 - [ ] 函数 < 50 行，文件 < 800 行
 
+### ECC Agent 增强
+
+Coder 使用 ECC `code-reviewer` 自检时，额外检查:
+- [ ] 通过了 Pre-Report Gate（4 个自检问题: 能引用确切行号？能描述具体失败模式？已读上下文？有修复建议？）
+- [ ] 通过了 Confidence-Based Filtering（>80% 确定才报告）
+
 ---
 
 ## Tester 产出门禁 (`docs/tester/<feature>.md`)
@@ -112,12 +151,61 @@
 
 ---
 
+## Security Review Trigger（来源: ECC）
+
+**以下任一条件触发时，必须加载 ECC `security-reviewer`**:
+
+- [ ] Authentication 或 Authorization 代码变更
+- [ ] User input 处理相关代码
+- [ ] Database 查询变更
+- [ ] File system 操作
+- [ ] External API 调用
+- [ ] Cryptographic 操作
+- [ ] Secrets / Credentials 相关代码
+
+安全审查发现 CRITICAL 问题 → **阻塞流程，不可验收**。
+
+---
+
+## Architect ↔ UX Alignment 门禁
+
+PM 在 Architect 和 UX 都完成后，做交叉比对:
+
+| 检查项 | 方法 | 不通过处理 |
+|--------|------|-----------|
+| UX 依赖的接口字段都在 Architect 接口边界段中 | 逐一比对 UX 接口映射表与 Architect §3 | 缺失字段 → Architect 补 |
+| UX 假设的数据结构匹配 Architect 的类型定义 | 比对类型名和字段名 | 不一致 → 成本小方改 |
+| UX 的页面流转覆盖所有接口状态 | 检查 Loading/Error/Empty 是否都有 UI | 缺状态 → UX 补 |
+| 没有"无主字段" | 搜索 UX 文档中未在 Architect 中定义的字段 | → 要么加，要么删 |
+
+---
+
 ## PM 自检门禁
 
 PM 在通知 Supervisor 验收前自查:
 
 - [ ] 所有角色 MUST 门禁已通过
 - [ ] Architect ↔ UX 一致性 alignment 已做
+- [ ] Security Review Trigger 已检查（安全路径已审查）
 - [ ] 工作流状态表已更新
 - [ ] `memory/session/current-state.md` 已更新
 - [ ] 有阻塞项时已同步 Supervisor
+
+---
+
+## 门禁执行原则
+
+1. **非生产者审核** — Coder 的方案由 Architect 审核，Coder 的代码由 Tester 验证，避免自审盲区
+2. **打回带缺失项** — 不通过时必须列出具体缺失项，不能说"不行"就结束
+3. **最多 3 轮** — 同一阶段打回超过 3 轮 → PM 自判: 跳过 or 换人或自审替代
+4. **记录风险** — 跳过的门禁标注风险: "缺少 X 的正式审核，PM 已自审替代"
+5. **Security 优先** — 安全审查的 CRITICAL 问题必须解决，不可跳过
+
+---
+
+## 相关文件
+
+- PM 判级与调度 → 见 `references/workflow.md`
+- Worker 定义与 Dispatch → 见 `references/workers.md`
+- ECC 映射与回退 → 见 `references/ecc-integration.md`
+- 打回与冲突仲裁 → 见 `references/collaboration.md`

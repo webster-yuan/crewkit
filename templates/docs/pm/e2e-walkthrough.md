@@ -1,6 +1,7 @@
 # 端到端交互示例
 
 > 完整的 L 级需求走一遍，展示每个角色的实际输入输出。
+> **v0.6.0+**: 角色执行由 ECC agents 内部驱动（标注 `🔧 ECC: <agent>` 的行对 Supervisor 透明）。
 
 ---
 
@@ -10,10 +11,16 @@ Supervisor 说: **"我想给后台管理系统加一个操作日志功能，能�
 
 ---
 
-## Phase 0: PM 判级
+## Phase 0-2: 判级 → 调研 → 方案
+
+> ECC Phase 0 (Intake) → 1 (Research) → 2 (Plan)
+> crewkit 流程: PM 判级 → BA 需求澄清 → Architect+UX 并行
+
+### Phase 0: PM 判级
 
 ```
 PM: "收到。操作日志涉及新数据表 + 新页面 + 新接口 → L 级，走完整流水线。
+     🔧 ECC orch-pipeline 判定: large（多文件/新数据表/新 API）
 
 先确认一下范围:
 - 只是查看日志，还是需要导出？
@@ -26,6 +33,7 @@ PM: "收到。操作日志涉及新数据表 + 新页面 + 新接口 → L 级�
 ## Phase 1: BA 需求澄清
 
 PM dispatch BA → BA 产出 `docs/ba/operation-log.md`:
+> 🔧 BA: crewkit 内置 prompt（ECC 无对应 agent）
 
 ```markdown
 # 操作日志功能
@@ -82,7 +90,11 @@ Supervisor 确认 → BA 更新 → 状态改为"已确认"
 
 ---
 
-## Phase 2: Architect + UX 并行
+## Phase 1-2: Research + Plan（Architect ∥ UX 并行）
+
+> ECC Phase 1 (Research: code-explorer) → Phase 2 (Plan: planner/code-architect)
+> 🔧 Architect: ECC `code-architect`（4 阶段）+ `architect` + `code-explorer`
+> 🔧 UX: crewkit 内置 prompt
 
 **Architect** 产出架构文档，核心内容:
 
@@ -119,7 +131,10 @@ PM alignment: UX 依赖字段 vs Architect 接口边界 → 一致, PASS
 
 ---
 
-## Phase 3: Coder 编码
+## Phase 2→4: Plan → Implement（Coder）
+
+> ECC Phase 2 (Plan: planner) → Phase 4 (Implement: tdd-guide) → Phase 5 (Review: code-reviewer)
+> 🔧 Coder: ECC `planner`（方案）→ `tdd-guide`（TDD 编码）→ `code-reviewer` + 语言 reviewer（自检）
 
 Coder 方案 → Architect 审核 1 轮 → 编码 → 自测通过
 
@@ -133,7 +148,10 @@ Coder 方案 → Architect 审核 1 轮 → 编码 → 自测通过
 
 ---
 
-## Phase 4: Tester 测试
+## Phase 5: Review（Tester）
+
+> ECC Phase 5 (Review: code-reviewer + security-reviewer)
+> 🔧 Tester: ECC `e2e-runner` + `security-reviewer`（auth/DB 变更自动触发安全审查）
 
 ```
 6 个用例全部通过:
@@ -149,7 +167,9 @@ LOW: 小屏幕下表横向溢出 (PM 已知悉)
 
 ---
 
-## Phase 5: 验收
+## Phase 6 + Gate 2: Commit + 验收
+
+> ECC Phase 6 (Commit) + crewkit Gate 2
 
 ```
 PM: "操作日志功能全部完成。测试通过。新增 5 文件，改动 0 现有文件。
@@ -162,13 +182,13 @@ Supervisor: "验收通过。溢出那个先放放。"
 
 ## 时间线
 
-| 阶段 | 耗时 | 备注 |
-|------|------|------|
-| 判级 | 1 min | PM |
-| BA | 12 + 3 min | 产出 + 修改 |
-| Architect ∥ UX | 15 min | 并行 |
-| Coder 方案 + 审核 | 10 + 3 min | — |
-| Coder 编码 | 25 min | — |
-| PM 自测 + Tester | 5 + 10 min | — |
-| Supervisor 验收 | 5 min | — |
-| **总计** | **~90 min** | — |
+| ECC Phase | crewkit 阶段 | 耗时 | 备注 |
+|-----------|-------------|------|------|
+| 0 Intake | 判级 | 1 min | PM |
+| 1 Research | BA | 12 + 3 min | 产出 + 修改（crewkit 内置） |
+| 2 Plan | Architect ∥ UX | 15 min | ECC code-architect + architect + code-explorer |
+| 2→4 | Coder 方案 + 审核 | 10 + 3 min | ECC planner → tdd-guide |
+| 4 Implement | Coder 编码 | 25 min | ECC tdd-guide |
+| 5 Review | PM 自测 + Tester | 5 + 10 min | ECC code-reviewer + e2e-runner |
+| 6 Commit + Gate 2 | Supervisor 验收 | 5 min | PM |
+| **—** | **总计** | **~90 min** | — |
