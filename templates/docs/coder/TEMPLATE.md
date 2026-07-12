@@ -1,3 +1,14 @@
+<!--
+@doc: coder
+@feature: <feature-name>
+@module: <module-name>
+@status: draft
+@since: YYYY-MM-DD
+@updated: YYYY-MM-DD
+@summary: <一句话描述>
+@deps: docs/architect/<module>.md, docs/ux/<feature>-journey.md
+-->
+
 # <功能> 实现方案
 
 > 作者: Coder | 日期: YYYY-MM-DD | Architect 审核: — | 状态: 草稿 / 已审核 / 编码完成

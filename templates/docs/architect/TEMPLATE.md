@@ -1,3 +1,14 @@
+<!--
+@doc: architect
+@feature: <feature-name>
+@module: <module-name>
+@status: draft
+@since: YYYY-MM-DD
+@updated: YYYY-MM-DD
+@summary: <一句话描述>
+@deps: docs/ba/<feature>.md
+-->
+
 # <模块名称> 架构设计
 
 > 作者: Architect | 日期: YYYY-MM-DD | 状态: 草稿 / 已审核

@@ -1,3 +1,14 @@
+<!--
+@doc: tester
+@feature: <feature-name>
+@module: <module-name>
+@status: draft
+@since: YYYY-MM-DD
+@updated: YYYY-MM-DD
+@summary: <一句话描述>
+@deps: docs/architect/<module>.md, docs/ux/<feature>-journey.md, docs/coder/<feature>.md
+-->
+
 # <功能> 测试报告
 
 > 作者: Tester | 日期: YYYY-MM-DD | 状态: 草稿 / 测试中 / 完成

@@ -31,3 +31,18 @@
 ---
 
 ## 追加记录
+
+<!-- 示例:
+## 2026-07-12 — audit-log 编码
+
+@see: docs/coder/audit-log.md
+
+### Discovered
+- admin-panel 使用 React 18 + TypeScript 5，严格模式
+
+### Reusable
+- 审计日志查询 hook: useAuditLog(filter) 可复用
+
+### Watch
+- 导出功能大数据量时需后端分页配合
+-->

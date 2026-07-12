@@ -31,3 +31,18 @@
 ---
 
 ## 追加记录
+
+<!-- 示例:
+## 2026-07-12 — audit-log 交互设计
+
+@see: docs/ux/audit-log-journey.md
+
+### Discovered
+- Supervisor 偏好列表页直接筛选，不要弹窗
+
+### Reusable
+- 筛选器 + 表格 + 分页的交互模式可套用
+
+### Watch
+- 移动端筛选器布局需响应式适配
+-->

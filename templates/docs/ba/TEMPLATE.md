@@ -1,3 +1,14 @@
+<!--
+@doc: ba
+@feature: <feature-name>
+@module: <module-name>
+@status: draft
+@since: YYYY-MM-DD
+@updated: YYYY-MM-DD
+@summary: <一句话描述>
+@deps:
+-->
+
 # <需求名称>
 
 > 作者: BA | 日期: YYYY-MM-DD | 状态: 草稿 / 已确认

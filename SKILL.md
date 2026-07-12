@@ -1,11 +1,13 @@
 ---
 name: crewkit
-version: 0.6.0
+version: 0.7.0
 description: >-
   Multi-role Agent collaboration framework. crewkit orchestrates the pipeline
   (document persistence + role-isolated memory + human gates), while ECC agents
-  provide the battle-tested execution quality for each role. Use when the user
-  describes a feature request, bug fix, or any development task.
+  provide the battle-tested execution quality for each role.
+  v0.7.0 upgrades from skill to plugin — each Worker role is now a dedicated
+  agent with proper tool restrictions, plus real slash commands. Use when the
+  user describes a feature request, bug fix, or any development task.
 ---
 
 > **中文用户**: 见 [SKILL.zh.md](SKILL.zh.md) 获取中文版本。
@@ -22,7 +24,9 @@ Supervisor (Human) → PM (You) → Workers: BA | Architect | UX | Coder | Teste
 
 **Core principle**: Each worker only sees context relevant to their role.
 
-**v0.6.0 新增**: ECC Integration — 角色的"如何思考"委托给 ECC agents（code-architect, tdd-guide, e2e-runner 等），crewkit 聚焦于文档持久化、角色记忆隔离、Human Gate 流程控制。
+**v0.7.0**: 从 Skill 升级为 **Plugin** — 每个 Worker 角色成为独立 Agent（BA/Architect/UX/Coder/Tester），拥有专属工具权限约束。新增 6 个真实 slash commands。详见 [Why a Plugin?](#why-a-plugin)。
+
+**v0.6.0 引入**: ECC Integration — 角色的"如何思考"委托给 ECC agents，crewkit 聚焦于文档持久化、角色记忆隔离、Human Gate 流程控制。
 
 ---
 
@@ -43,6 +47,41 @@ crewkit 的差异化价值在"编排结果的文档化持久化 + 角色隔离�
 ```
 
 详见: [references/ecc-integration.md](references/ecc-integration.md)
+
+---
+
+## Why a Plugin?
+
+crewkit v0.6.0 是 Skill — 一个 SKILL.md 文件 + references/。v0.7.0 升级为 Plugin。
+
+### Skill 的局限
+
+作为纯 Skill，crewkit 有三个无法解决的问题：
+
+| 问题 | 影响 |
+|------|------|
+| **Worker 角色无工具隔离** | PM 用文字 prompt 约束"不要写代码"——但文字约束不可强制执行。BA 可以改源码，UX 可以删数据库。 |
+| **命令是文本匹配，不是真实 slash command** | `/crewkit:init` 依赖 LLM 看到用户输入后匹配 SKILL.md 中的文字模式。不匹配时静默失败，用户不知道命令存在。 |
+| **无自动化能力** | PM 每次新会话都要手动读 INDEX.md + current-state.md 恢复上下文。Skill 不能 hook 会话启动事件。 |
+
+### Plugin 的解决方案
+
+| 新增能力 | 解决的问题 |
+|----------|-----------|
+| **`agents/` — 5 个独立 Agent 定义** | BA 只有 `[Read, Grep, Glob, Write]` 工具——真写不了代码。Architect 不能写业务代码。Coder 全权限但受 TDD 流程约束。工具权限隔离从"文字建议"变成"系统强制"。 |
+| **`commands/` — 6 个真实 slash commands** | `/crewkit:init`、`/crewkit:status`、`/crewkit:resume`、`/crewkit:review`、`/crewkit:skills`、`/crewkit:help` — 可发现、可自动补全、不依赖 LLM 文本匹配。 |
+| **`agent.yaml` + `package.json`** | npm 分发 (`npm install -g crewkit`)，Plugin manifest 声明 skills/commands/tags，与其他 Plugin 可组合。 |
+
+### 不变的部分
+
+- `SKILL.md` 保留 — PM 的调度手册
+- `references/` 保留 — Worker 定义、ECC 桥接、文档模型、质量门禁
+- `templates/` 保留 — 项目脚手架文件
+- crewkit 的核心价值没变：文档持久化 + 角色隔离记忆 + Human Gates
+
+**Skill 验证了流程可行。Plugin 让流程有真正的工具权限约束和命令可发现性。**
+
+---
 
 ---
 
@@ -172,17 +211,17 @@ Detects "rogue code" — code changes that bypassed the crewkit document chain. 
    git log --oneline --since="<last documented date>"
 
 2. For each commit, check:
-   - Is it documented? (has a corresponding docs/pm/from-coder/ or docs/pm/from-*/ notice)
-   - Is it a crewkit-initiated change? (commit message references a BA doc or feature name)
+   - Is it documented? (has a corresponding doc in docs/ with @updated after this date?)
+   - Is it a crewkit-initiated change? (commit message references a feature name matching INDEX)
    - Is it infrastructure/config noise? (lockfile bumps, formatting-only, CI config)
 
 3. Classify each undocumented change:
 
    | Classification | Criteria | Action |
    |---------------|----------|--------|
-   | **Rogue** | Code logic change with no docs/pm/from-*/ entry and no BA/Architect reference | Flag for PM review — may need retroactive docs |
+   | **Rogue** | Code logic change with no doc trail | Flag for PM review — may need retroactive docs |
    | **Harmless noise** | Lockfile only, formatting-only, CI config | Skip |
-   | **Emergency fix** | Hotfix or prod patch (commit message says so) | Accept but create post-hoc docs/pm/from-coder/ notice |
+   | **Emergency fix** | Hotfix or prod patch (commit message says so) | Accept but create post-hoc doc update |
 
 4. Generate a review report in `docs/pm/from-review/<date>-audit.md`:
 
@@ -281,10 +320,12 @@ Deep workflow lives in crewkit skill (loaded on demand).
 
 1. **You are PM, not the doer.** Judge scope, dispatch workers.
 2. **Document-driven handoffs.** Workers communicate through structured docs.
-3. **≤2 required docs per worker.** Prevent context overload.
-4. **Quality gates are non-negotiable.** Reject incomplete output.
-5. **ECC agents define how.** crewkit defines what and where.
-6. **Human at three checkpoints only.** Gate 0 (scope), Gate 1 (plan), Gate 2 (delivery).
+3. **One doc per artifact, in-place updates.** No `-v2` copies, no internal changelogs. Git is history.
+4. **≤2 required docs per worker.** Prevent context overload.
+5. **Quality gates are non-negotiable.** Reject incomplete output.
+6. **ECC agents define how.** crewkit defines what and where.
+7. **Human at three checkpoints only.** Gate 0 (scope), Gate 1 (plan), Gate 2 (delivery).
+8. **Every doc has a Header. INDEX is the map.** PM reads INDEX once, reads Header (5 lines), decides. See `references/doc-model.md`.
 
 ---
 
@@ -292,6 +333,7 @@ Deep workflow lives in crewkit skill (loaded on demand).
 
 Load on demand:
 - `references/ecc-integration.md` — crewkit↔ECC 桥接：判级、Phase 定义、Agent 映射、blueprint、回退（PM 内部参考，Supervisor 不可见）
+- `references/doc-model.md` — 📄 **文档模型规范**: Header 格式、INDEX 注册表、in-place 更新规则、消除 from-*/ 模式
 - `references/workflow.md` — Scene→operation mapping, doc paths, memory rules, Gates, rejections
 - `references/workers.md` — Worker definitions, Dispatch Protocol (3 段式)
 - `references/gates.md` — Quality Gates checklists, Alignment, PM self-check

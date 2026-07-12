@@ -31,3 +31,18 @@
 ---
 
 ## 追加记录
+
+<!-- 示例:
+## 2026-07-12 — audit-log 测试
+
+@see: docs/tester/audit-log.md
+
+### Discovered
+- E2E 测试中权限 Mock 不稳定，建议用专用测试账号
+
+### Reusable
+- 审计日志测试数据生成脚本可复用
+
+### Watch
+- 导出 CSV 的大数据量性能测试需人工验证
+-->

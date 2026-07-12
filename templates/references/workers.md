@@ -147,8 +147,8 @@ PM dispatch Worker 时，prompt 由 3 段组成：
 
 ## 交付要求
 - 预计耗时: 15 分钟内
-- 完成后写 `docs/pm/from-architect/<YYYY-MM-DD>-done.md`
-- 追加更新 `memory/roles/architect.memory.md`
+- 更新 Header: @status: active, @updated: 今天
+- 追加更新 `memory/roles/architect.memory.md`（每条标注 @see）
 - 重大技术决策 → PM 自动创建 ADR
 - [Gate 1] 方案需 Supervisor 确认后才推 Coder
 ```
@@ -172,8 +172,8 @@ PM dispatch Worker 时，prompt 由 3 段组成：
 
 ## 交付要求
 - 预计耗时: 15 分钟内
-- 完成后写 `docs/pm/from-ux/<YYYY-MM-DD>-done.md`
-- 追加更新 `memory/roles/ux.memory.md`
+- 更新 Header: @status: active, @updated: 今天
+- 追加更新 `memory/roles/ux.memory.md`（每条标注 @see）
 ```
 
 ### Coder dispatch 模板
@@ -199,8 +199,8 @@ PM dispatch Worker 时，prompt 由 3 段组成：
 - 编码阶段: 不设硬上限，采用 TDD (先写测试再实现)
 - L 级修改方案必须先经 Architect 审核再动手编码
 - 编码完成后自检: typecheck/lint 通过？测试覆盖 ≥80%？无 console.log/密钥？
-- 完成后写 `docs/pm/from-coder/<YYYY-MM-DD>-done.md`
-- 追加更新 `memory/roles/coder.memory.md`
+- 更新 Header: @status: active, @updated: 今天
+- 追加更新 `memory/roles/coder.memory.md`（每条标注 @see）
 ```
 
 ### Tester dispatch 模板
@@ -227,8 +227,8 @@ E2E 代码: `docs/tester/e2e/<feature>.test.ts` (如适用)
 
 ## 交付要求
 - 预计耗时: 10 分钟内
-- 完成后写 `docs/pm/from-tester/<YYYY-MM-DD>-done.md`
-- 追加更新 `memory/roles/tester.memory.md`
+- 更新 Header: @status: active, @updated: 今天
+- 追加更新 `memory/roles/tester.memory.md`（每条标注 @see）
 ```
 
 ---

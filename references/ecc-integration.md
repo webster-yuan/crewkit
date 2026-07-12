@@ -87,8 +87,9 @@ Supervisor 需求进入
 - Phase 2 完成后 → [Gate 1] Supervisor 确认方案
 - Phase 5 完成后 → crewkit MUST 门禁检查（来自 gates.md）
 - Phase 6 完成后 → [Gate 2] Supervisor 最终验收
-- 每个 Phase 产出自动写入对应的 `docs/` 路径
-- 每个 Phase 完成后自动更新 `memory/roles/<role>.memory.md`
+- 每个 Phase 产出自动写入对应的 `docs/` 路径（带 Header，见 doc-model.md）
+- 每个 Phase 完成后自动更新 `memory/roles/<role>.memory.md`（每条标注 @see）
+- PM 每次 Worker 完成后更新 `docs/INDEX.md`
 
 ---
 

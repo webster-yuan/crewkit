@@ -1,3 +1,14 @@
+<!--
+@doc: ux
+@feature: <feature-name>
+@module: <module-name>
+@status: draft
+@since: YYYY-MM-DD
+@updated: YYYY-MM-DD
+@summary: <一句话描述>
+@deps: docs/ba/<feature>.md, docs/architect/<module>.md
+-->
+
 # <功能> 用户交互文档
 
 > 作者: UX Designer | 日期: YYYY-MM-DD | 状态: 草稿 / 已对齐

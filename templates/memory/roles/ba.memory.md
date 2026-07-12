@@ -25,3 +25,18 @@
 ---
 
 ## 追加记录
+
+<!-- 示例:
+## 2026-07-12 — audit-log 需求澄清
+
+@see: docs/ba/audit-log.md
+
+### Discovered
+- Supervisor 偏好中文需求文档
+
+### Reusable
+- 权限类功能的用户故事模板可复用
+
+### Watch
+- 导出格式待 Supervisor 确认
+-->

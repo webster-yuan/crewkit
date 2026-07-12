@@ -1,92 +1,273 @@
-﻿# crewkit — Multi-Role Agent Collaboration Framework
+﻿# crewkit — Your AI Development Team
 
-> A Claude Code skill that turns the "one agent does everything" anti-pattern into a **Supervisor + PM + 5 specialized Workers** pipeline.
+> **One Claude doing everything = attention decay, forgotten edge cases, perfunctory testing.**
+> crewkit splits the work across 5 specialized Agents — each with independent context,
+> enforced tool boundaries, and persistent memory. You're not operating an AI tool.
+> You're supervising an AI team.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Claude Code](https://img.shields.io/badge/Claude%20Code-skill-6C4DFF)](https://claude.ai/code)
+[![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-6C4DFF)](https://claude.ai/code)
+[![Version](https://img.shields.io/badge/version-0.7.0-blue)](https://github.com/webster-yuan/crewkit)
 
 *[中文文档](README.zh.md)*
 
 ---
 
-## 🧭 When to Use crewkit
+## The Two Problems crewkit Was Born to Solve
 
-crewkit is for **feature work and architectural changes** — anything where getting the requirements right matters more than writing the code fast. For one-line fixes and config tweaks, skip it — you don't need a PM pipeline.
+crewkit started with one frustration and discovered a second along the way.
 
-crewkit internally delegates role execution to ECC agents (code-architect, tdd-guide, code-reviewer, e2e-runner, security-reviewer). You get battle-tested execution quality transparently.
+### Problem 1: Cross-Session Amnesia (Why crewkit Was Created)
 
-See [crewkit in the Agent Ecosystem](#crewkit-in-the-agent-ecosystem) for the full architecture.
+You're working on a feature. Claude designs the architecture, writes the code, runs the tests. Great session. Then you close your laptop.
+
+**Next morning, new session. Claude remembers nothing.**
+
+Not the architecture decision. Not why you picked REST over GraphQL. Not the edge case the BA found that would break everything if ignored. You re-explain the project. You re-explain the feature. You re-explain what was done and what's blocked. Every. Single. Time.
+
+This was the spark. **We wanted the project itself to remember.** Not Claude's session memory — that evaporates. The project directory. Files on disk that any Claude session can read to restore context instantly.
+
+### Problem 2: Single-Agent Decay (Discovered During Development)
+
+As we built the document persistence system, we noticed a second problem. Even *within* a single session, the same Claude doing requirements → architecture → code → testing degrades as context grows:
+
+```
+Phase          Context Size    Quality
+─────────────────────────────────────────────
+Requirements    5K tokens     Sharp. Asks good clarifying questions.
+Architecture   15K tokens     Still competent. But starting to forget edge cases.
+Coding         25K tokens     "Why did we pick approach A?" — that reasoning is 20K tokens ago.
+Testing        35K tokens     Perfunctory. Happy path only. The 3 edge cases? Buried.
+```
+
+**The same model that wrote excellent requirements at 5K tokens writes lazy tests at 35K.** Not less capable — its attention is diluted across 30K tokens of accumulated conversation. Each turn pushes earlier reasoning further into the ["lost-in-the-middle"](https://arxiv.org/abs/2307.03172) dead zone.
+
+You feel this as: *"Why is Claude getting worse the longer we work on this?"*
+
+### One Architecture Solves Both
+
+**Persist state to the project directory. Split work across specialized agents with small, independent contexts.**
+
+The document chain solves Problem 1 — `INDEX.md` + `current-state.md` + role memory files mean any session can restore full context in seconds. The role-split architecture solves Problem 2 — each Worker operates in ≤3K tokens, inheriting compressed decisions (documents) instead of raw conversation history.
 
 ---
 
-## Why a SKILL instead of CLAUDE.md
+## How crewkit Solves It: Six Hooks
 
-### Load on Demand, Not Always in Context
+crewkit replaces "one agent with amnesia and a growing context" with **five agents who write everything down, each with independent, small contexts**.
 
-If the full crewkit workflow (role definitions, Quality Gates, Dispatch Protocol, Anti-Deadlock) lived in your project's root `CLAUDE.md`, every session would auto-inject 6,000+ tokens of process documentation.
+### Hook 1: Open a New Session → Restore Full Context in Seconds
 
-Debugging an API error? Those tokens are wasted. But the LLM still has to read them every turn.
+```
+Single Agent (new session):           crewkit (new session):
+                                        PM reads:
+"Hi Claude, I'm working on a            ├── docs/INDEX.md        → 3 active features, 0 blocked
+ project called admin-panel.            ├── current-state.md     → audit-log: Tester running, ⏱️ 45m
+ We were adding an audit log            ├── architect.memory.md  → "RBAC reusable, JWT middleware exists"
+ feature. The architecture uses         └── 5 doc Headers        → @summary × 5, 50 tokens each
+ REST with JWT auth. The BA doc
+ is in docs/ba/audit-log.md.           Reports to Supervisor:
+ We were at the testing phase.          "Welcome back. audit-log [M]: BA✅ Arch✅ UX✅ Coder✅ → Tester running.
+ The Tester was about to run...         No blockers. Next: Gate 2 final acceptance. What should we tackle?"
+ ... (5 minutes of re-explaining)
+```
 
-With a SKILL:
-- `CLAUDE.md` stays at 2KB: project intro + one line "use crewkit for features"
-- "Implement a new feature" → LLM recognizes pattern → loads crewkit SKILL → full PM pipeline
-- "Debug a 405 error" → crewkit stays unloaded → 6,000+ tokens saved
+**What you feel**: You close your laptop at 6pm. Open it at 9am. Claude says "Welcome back — audit-log is at Tester phase, no blockers, here's where we are." You didn't say a word.
 
-### Cross-Project Reusable
+This was crewkit's original reason for existing. Everything else was discovered along the way.
 
-Install to `~/.claude/skills/` or `~/.hermes/skills/` once. All projects share it. No copy-paste of 25KB process docs per project.
+### Hook 2: Each Worker Operates in ≤3K Tokens
 
-### Composable
+```
+Single Agent:                          crewkit:
+┌─────────────────────────┐            BA:   需求文档 (2K) + BA记忆 (1K)         = 3K
+│ 需求 (5K)                │            Architect: 需求文档 (2K) + 架构记忆 (1K)   = 3K
+│ 架构讨论 (3K)             │            Coder: 架构文档 (1.5K) + 交互文档 (1K)    ≈ 3K
+│ 交互设计 (2K)             │            Tester: 接口定义 (1K) + 状态矩阵 (1K)     = 2K
+│ 编码记录 (8K)              │
+│ 测试日志 (2K)              │            每个 Worker 的上下文 ≤3K tokens
+│ ...                      │            不相关的 Phase 内容根本不在上下文里
+│ 总计: 35K+ tokens         │
+│ 每个 turn 都读全量          │
+└─────────────────────────┘
+```
 
-SKILLs aren't isolated. crewkit composes with `forensic-bisect` (for debugging), `skill-scout` (auto-matching skills before dispatching Workers), `desktop-app-secrets` (Electron security). CLAUDE.md can't dynamically combine per scenario.
+BA doesn't need to see the tech stack. Coder doesn't need to re-derive requirements — they read BA's structured spec (2K tokens, not 5K of raw conversation). Tester doesn't need the architecture trade-off discussion — just the interface definitions and state matrix.
+
+**What you feel**: Claude stops getting dumber as the project progresses.
+
+### Hook 3: Documents Are Context Compression — Inherit Conclusions, Not Process
+
+Architect researches 5 candidate solutions, compares trade-offs, picks one. That process generates ~8000 tokens of reasoning.
+
+```
+Single Agent:  Coder inherits all 8000 tokens (including the 4 rejected alternatives)
+
+crewkit:       Architect → 架构文档 (1500 tokens) → Coder reads only this
+               8000 tokens compressed into: "选方案C。API: GET /api/logs?filter=..."
+```
+
+Coder doesn't need to know *why* Architect rejected GraphQL. They need to know the API is REST, the endpoint is `GET /api/logs`, and the filter parameter schema.
+
+**What you feel**: Each phase hands off a crisp decision, not a dump of brain history. Context stays lean. Attention stays sharp.
+
+### Hook 4: Cross-Session Role Memory — Your Team Gets Smarter Over Time
+
+```
+Session 1:  Architect spends 15 min researching RBAC vs ABAC → writes to memory:
+            "RBAC fits this project's scale. JWT middleware is reusable."
+
+Session 2:  Architect dispatched for a new admin feature → memory auto-injected →
+            sees "RBAC reusable" → skips research → delivers architecture in 5 min
+```
+
+Single-agent mode: every new session starts from zero. Previously researched constraints? Gone. Past pitfalls? You'll rediscover them the hard way.
+
+crewkit: each role's memory file accumulates Discovered patterns, Reusable code, and Watch items. PM injects the last 3 entries into the Worker's prompt before dispatch.
+
+**What you feel**: The second feature is faster than the first. The tenth feature is faster than the fifth. Your AI team has institutional memory.
+
+### Hook 5: Self-Review Blind Spot Is Eliminated
+
+A single agent designing, implementing, and testing the same feature is **the same brain reviewing its own work**. Architecture gaps and edge-case omissions are nearly impossible to self-detect — not a capability issue, a perspective issue.
+
+```
+crewkit:
+  Architect designs → Coder implements → Tester independently verifies
+  ↑ Three independent perspectives on the same feature
+  Tester doesn't care if the code is elegant — they verify: "does it match the spec?"
+```
+
+This mirrors the reason human teams don't let developers test their own code. It's not that they're bad engineers. It's that the person who wrote it is the least likely to see what's wrong with it.
+
+**What you feel**: Bugs get caught before you see them. The Tester finds things the Coder never would have checked.
+
+### Hook 6: Parallel Execution — Architect Researches While UX Designs
+
+Architect's technical research and UX's interaction design share one dependency: the BA requirements doc. They don't depend on each other.
+
+```
+Single Agent (serial):   BA (10m) → Architect (15m) → UX (15m) → Coder → Tester (10m)
+                         Wall-clock: 50+ minutes
+
+crewkit (parallel):      BA (10m) → Architect ∥ UX (15m, parallel) → Coder → Tester
+                         Wall-clock: 35+ minutes. Two workers, independent contexts.
+```
+
+**What you feel**: The project moves faster — and the two parallel workers don't pollute each other's context.
 
 ---
 
-## Why crewkit
+### The Core Insight Behind All Six Hooks
 
-### 1. Role Separation, Concrete Deliverables
-Solo developers tend to "think as they code." crewkit splits development into PM/BA/Architect/UX/Coder/Tester — each producing independent documentation: requirements analysis, architecture decisions, interaction designs, test cases. It's no longer "code is the only artifact."
+> **Long-context single sessions cause LLM attention decay. crewkit solves this by splitting work across multiple agents, each with a small, role-specific context. Workers inherit compressed decisions (documents), not raw conversation history.**
 
-### 2. Document Growth Chain
-`docs/` + `memory/` directories track project evolution:
-- `docs/ba/` → requirements clarification
-- `docs/architect/` → technical proposals + trade-off matrices
-- `docs/tester/` → test case matrices + regression checklists
-- `memory/roles/` → cross-session experience per role
-New team members read documents to understand design, not guess from code.
+---
 
-### 3. Snapshot-Style Session Start
-Every new session, PM checks `docs/pm/from-*/` (Worker completion notices) + `memory/session/current-state.md`. A 3-line status table replaces a 30-minute code scan. You immediately know "where we left off and who's up next."
+## When to Use crewkit
 
-### 4. Anti-Guess-Fix Mechanism
-Coder requires Architect approval before coding. Tester requires UX documents before writing test cases. Quality Gates enforce "think first, code later" — blocking the #1 solo-dev trap: jumping to code on first impulse.
+| Scenario | Recommendation | Why |
+|----------|---------------|-----|
+| Bug fix, config tweak, ≤2 files | **Skip crewkit** | Overhead > value. Direct Claude is faster. |
+| New feature, clear requirements | **crewkit M-level** or single session | If context fits in one session, one brain is faster. |
+| New module, architecture refactor | **crewkit L-level** | Document chain + cross-session recovery + audit trail. |
+| Vague requirements, need clarification | **crewkit** | BA phase forces you to figure out what you actually want. |
 
-### 5. Context Budget Management
-Each Worker sees only their slice — BA sees requirements, Architect sees interface boundaries, Coder sees implementation plans. No more "50KB of context in one session causing LLM attention drift." Models without prompt caching (like DeepSeek v4-pro) benefit significantly.
+crewkit internally delegates execution methodology to ECC agents (code-architect, tdd-guide, code-reviewer, e2e-runner, security-reviewer). You get battle-tested execution quality transparently.
 
-### 6. Enforced Structured Thinking
-crewkit is fundamentally a thinking framework. BA forces you to ask "what does the user actually want?" Architect forces at least two candidate solutions. Tester forces failure scenarios and edge cases. Without this structure, most people skip straight to code.
+---
 
-### 7. Decision Audit Trail
-Two weeks later, `docs/architect/` tells you *why* solution B was chosen over A — trade-off matrices, pros/cons, rationale. You don't just know "we picked B," you remember "what we were weighing at the time."
+## Quick Start
 
-### 8. Delegation Safety Net
-The 3-part Dispatch Protocol (role identity + output spec + delivery requirements) is insurance against silent failure. Sub-agents can't ask questions or read memory — a single missing detail produces garbage. This template ensures every Worker gets complete task context.
+**1. Initialize:**
 
-### 9. Structured Docs > Auto-Compression Summaries
+```
+/crewkit:init
+```
 
-Claude Code auto-compresses context when it approaches the 200K token limit — it summarizes early conversation into a paragraph. The summary keeps *what* happened but drops *why*: micro-decisions, discarded alternatives, boundary reasoning.
+Scaffolds `docs/`, `memory/`, `CLAUDE.md` in your project. Auto-detects tech stack. <8 seconds.
 
-crewkit's document chain produces **intentionally structured records** before compression is ever needed:
+**2. Describe your feature:**
 
-| | Claude Code Auto-Compression | crewkit Document Chain |
-|---|---|---|
-| When | Triggered automatically (near limit) | Produced proactively per phase |
-| What survives | Brief conclusion summary | Trade-off matrices, pros/cons, rationale, MUST gate results |
-| Why lost | Discarded alternatives, micro-decisions | Explicitly required (Architect must list ≥2 candidates) |
-| Recovery | Can't replay lost reasoning | Full document trail — read `docs/architect/` to see every decision |
+```
+I want to add an audit log to the admin panel
+```
 
-For L-level tasks that would trigger auto-compression, crewkit's documents are the difference between "we picked solution B" and "we picked B after ruling out A (too slow for >10K users) and C (team unfamiliar)." That second sentence is what prevents wrong decisions three sessions later.
+Claude becomes **PM** — judges scope (S/M/L), dispatches Workers, orchestrates the pipeline.
+
+**3. You step in at three checkpoints:** Gate 0 (scope confirm), Gate 1 (plan review), Gate 2 (final acceptance). Everything else is PM-automated.
+
+---
+
+## Architecture: crewkit + ECC
+
+### crewkit Controls What You Touch. ECC Controls How You Think.
+
+```
+┌──────────────────────────────────────────────────┐
+│              crewkit Plugin (调度层)               │
+│                                                    │
+│  agents/ — 5 Worker Agents with tool permissions   │
+│  │  BA:        [Read, Grep, Glob, Write]          │
+│  │  Architect: [Read, Grep, Glob, Bash, Web]      │
+│  │  UX:        [Read, Grep, Glob, Write, Bash]    │
+│  │  Coder:     [Read, Grep, Glob, Write, Edit, Bash] │
+│  │  Tester:    [Read, Grep, Glob, Write, Edit, Bash] │
+│  │                                                │
+│  │  Tool restrictions are ENFORCED by runtime.     │
+│  │  BA literally cannot call Bash. Architect       │
+│  │  literally cannot call Edit.                    │
+│                                                    │
+│  commands/ — 6 real slash commands                 │
+│  references/ — 7 spec documents                    │
+│  templates/ — project scaffolding                  │
+└────────────────────┬─────────────────────────────┘
+                     │ internal dispatch (subagent_type)
+┌────────────────────▼─────────────────────────────┐
+│              ECC Agents (执行层)                    │
+│                                                    │
+│  code-architect    → Architect's methodology       │
+│  planner           → Coder's plan design           │
+│  tdd-guide         → Coder's RED-GREEN-REFACTOR   │
+│  code-reviewer     → Confidence-filtered review    │
+│  e2e-runner        → Tester's test execution       │
+│  security-reviewer → Auto-triggered on auth/DB/API │
+│                                                    │
+│  Execution methodology. Transparent to Supervisor.  │
+└──────────────────────────────────────────────────┘
+```
+
+**crewkit and ECC aren't competitors. crewkit is the navigation system; ECC is the engine. You drive with both.**
+
+### Document Model: Built for LLM Context Windows
+
+crewkit v0.7.0 redesigned its document model around one insight: **documents are read by LLMs more often than by humans** — so optimize for LLM scanning cost.
+
+```
+Each artifact doc (docs/ba/, docs/architect/, ...):
+
+<!--
+@doc: ba                              ← LLM reads 5 lines, knows:
+@feature: audit-log                      "This is the BA doc for audit-log,
+@module: admin-panel                      about filtering/exporting logs.
+@status: active                           Last updated July 12. Active."
+@since: 2026-07-10
+@updated: 2026-07-12                  Cost: ~50 tokens to decide relevance.
+@summary: 管理员查看操作日志，按时间/用户/IP筛选，导出CSV     Before: ~2000 tokens reading full doc.
+@deps: docs/architect/admin-panel.md
+-->
+
+docs/INDEX.md                         ← PM reads once, sees all docs × all statuses
+                                         Active / Draft / Archived / Module Index
+```
+
+- **One doc per artifact, in-place updates.** No `-v2`, `-new`, `-final` copies.
+- **Git is the changelog.** `git log -- docs/ba/audit-log.md` shows every revision.
+- **No more `docs/pm/from-*/` clutter.** Worker completion tracked in `current-state.md` status + Header `@updated`.
+
+### [Deep Dive: Why Single-Agent Workflows Fail →](#why-single-agent-workflows-fail)
+### [Deep Dive: How crewkit Solves It (4 Mechanisms) →](#how-crewkit-solves-it)
+### [Full Evolution History (v0.5 → v0.6 → v0.7) →](docs/EVOLUTION.md)
 
 ---
 
@@ -96,110 +277,11 @@ For L-level tasks that would trigger auto-compression, crewkit's documents are t
 
 crewkit runs in the **Skill layer (prompt layer)**. Claude Code's runtime (auto-subagents, context compaction, hook system) runs in the **infrastructure layer**. There is no weight declaration mechanism between them.
 
-**v0.6.0 improvement**: crewkit now delegates role execution to ECC agents, which are properly registered Claude Code agents. This reduces (but doesn't eliminate) conflicts — ECC agents have a defined place in Claude Code's agent registry, unlike ad-hoc prompt-based approaches.
+**v0.6.0 improvement**: crewkit now delegates role execution to ECC agents, which are properly registered Claude Code agents. This reduces (but doesn't eliminate) conflicts.
 
-**Remaining concern**:
-- Claude Code may auto-trigger built-in agents (e.g., `code-explorer`) during crewkit-managed phases
-- crewkit relies on prompt-level hints to suppress this — no hard enforcement mechanism
+**Remaining concern**: Claude Code may auto-trigger built-in agents during crewkit-managed phases. crewkit relies on prompt-level hints to suppress this — no hard enforcement mechanism yet.
 
 **Current mitigation**: PM adds an extra gate-check after each Worker completes: "Did any built-in agent interfere?" If yes, record it in the Worker's memory.
-
----
-
-## crewkit in the Agent Ecosystem
-
-### How crewkit + ECC Work Together (v0.6.0+)
-
-crewkit v0.6.0 integrates with ECC at the architecture level:
-
-```
-crewkit (编排 + 文档持久化)
-  ├── PM 判级、Gate 控制、记忆管理
-  ├── 文档路径 + 章节模板（docs/ba/, docs/architect/...）
-  └── 内部委托角色执行
-         ↓
-ECC agents (角色执行引擎)
-  ├── code-architect → Architect 角色的"怎么思考"
-  ├── tdd-guide     → Coder 的 RED-GREEN-REFACTOR
-  ├── code-reviewer → 置信度过滤的代码审查
-  ├── e2e-runner    → Tester 的测试执行
-  └── security-reviewer → 安全路径自动触发
-```
-
-**crewkit 不手写角色 prompt** — 角色的"怎么思考"完全由 ECC agents 提供。
-crewkit 专注差异化价值：文档持久化、角色隔离记忆、Human Gate 流程控制。
-
-### Architecture Decisions
-
-| Design Decision | Detail |
-|---|---|
-| **Role execution engine** | ECC agents (code-architect, tdd-guide, code-reviewer, e2e-runner, security-reviewer) — community battle-tested |
-| **Orchestration logic** | ECC orch-pipeline Phase 0-6 + 5 operation types (add/change/fix/refactor/mvp) |
-| **L-level planning** | ECC blueprint auto-generates step plan + dependency graph |
-| **crewkit added value** | Document persistence (paths + templates) + role-isolated memory + Human Gates + quality gates |
-| **User experience** | Use crewkit only — ECC runs transparently underneath |
-
-### ECC vs crewkit: Two Different Layers
-
-| | ECC | crewkit |
-|---|---|---|
-| **是什么** | Agent 工具集（agents + skills + hooks） | 编排协议（PM dispatch + 文档链 + 记忆） |
-| **解决的问题** | Agent 执行质量（怎么写好代码） | 流程正确性（怎么不做错需求） |
-| **机制** | Safety guardrails + specialized agents | Process discipline + document-driven handoffs |
-| **比喻** | 引擎 — 提供动力 | 导航 — 决定路线 |
-| **v0.6.0 关系** | 被 crewkit 内部调用 | 调用 ECC agents 作为执行引擎 |
-
-**ECC 和 crewkit 不再是二选一。crewkit 是上层，ECC 是下层。用 crewkit 就自动用了 ECC。**
-
-### When to Use What
-
-| Scenario | Recommended | Why |
-|----------|------------|-----|
-| S-level (bug fix, config) | **ECC only** | No process discipline needed |
-| Daily small changes | **ECC only** | Lightweight, no scheduling overhead |
-| M-level (new feature, clear requirements) | **crewkit** or **single session** | Prefer single session if context fits |
-| L-level (new module, architecture refactor) | **crewkit** | Needs document chain, cross-session, audit trail |
-| Any scenario with crewkit | **ECC agents run internally** | Transparent — you don't configure anything |
-
-### In One Line
-
-> **ECC is the engine — crewkit is the navigation system. You don't choose between them; you drive with both.**
-
-## Installation
-
-```bash
-git clone https://github.com/webster-yuan/crewkit.git
-cd crewkit
-bash install.sh        # macOS / Linux / WSL
-# or
-.\install.ps1          # Windows PowerShell
-```
-
-Once installed to `~/.claude/skills/crewkit/`, it's available in any project.
-
-## Quick Start
-
-**1. Initialize crewkit in your project:**
-
-In a Claude Code session:
-
-```
-/crewkit:init
-```
-
-This scaffolds `docs/`, `memory/`, and a `CLAUDE.md` template in your project root.
-
-**2. Describe your feature:**
-
-```
-I want to add an audit log to the admin panel
-```
-
-Claude automatically acts as **PM** — judges the change level (S/M/L), dispatches the right workers (BA, Architect, UX, Coder, Tester), and orchestrates the full pipeline.
-
-**3. You only step in twice:** confirm the requirements doc + final acceptance. Everything in between is PM-automated.
-
----
 
 ## Why Single-Agent Workflows Fail
 
@@ -220,7 +302,7 @@ Cramming requirements → architecture → code → testing into one agent trigg
 
 ---
 
-## How crewkit Solves It
+## How crewkit Solves It: Four Core Mechanisms
 
 ### Core Idea: Divide and Conquer
 
@@ -389,6 +471,7 @@ cd crewkit
 
 | Version | Init Mode | Init Time | Notes |
 |---------|-----------|-----------|-------|
+| **v0.7.0** | Plugin | <1s | Plugin upgrade — 5 dedicated Agents with tool permissions + 6 slash commands + Header/INDEX doc model |
 | **v0.6.0** | Fast+ | <1s | ECC Integration — role execution delegated to ECC agents (code-architect, tdd-guide, code-reviewer, e2e-runner, security-reviewer) |
 | **v0.5.0** | Fast+ | <1s | Ecosystem positioning + `/crewkit:review` command + usage guide |
 | **v0.4.0** | Fast+ | <1s | Commands (status/resume/help), auto-detect, skill-check, version tracking |

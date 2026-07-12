@@ -7,6 +7,7 @@
 ```
 docs/
 ├── README.md                    # 本文件
+├── INDEX.md                     # 文档注册表 (Active/Draft/Archived/Module Index)
 ├── ba/                          # BA: 需求文档
 │   └── <feature>.md             #   需求概述、用户故事、验收标准、边界条件
 ├── architect/                   # Architect: 架构文档
@@ -18,12 +19,8 @@ docs/
 ├── tester/                      # Tester: 测试报告
 │   ├── <feature>.md             #   用例矩阵、Bug 清单、回归检查
 │   └── e2e/                     #   E2E 测试代码
-├── pm/                          # PM: 调度与通知
-│   ├── from-ba/                 #   BA 完成通知
-│   ├── from-architect/          #   Architect 完成通知
-│   ├── from-ux/                 #   UX 完成通知
-│   ├── from-coder/              #   Coder 完成通知
-│   └── from-tester/             #   Tester 完成通知
+├── pm/                          # PM: 审计
+│   └── from-review/             #   审计报告
 └── roles/                       # 技术角色定义 (按需)
     ├── frontend.md
     ├── backend.md
@@ -34,7 +31,8 @@ docs/
 
 - BA/UX/Coder/Tester: 用 feature 名，如 `user-feedback.md`
 - Architect: 用 module 名，如 `audit-system.md`
-- PM 通知: 用日期前缀，如 `2026-06-09-done.md`
+- 每个模块/功能只有一份文档，原地更新。无 `-v2`、`-new` 等版本后缀。
+- 文档变更历史由 `git log` 管理，文档内部不写 changelog。
 
 ## 文档生命周期
 

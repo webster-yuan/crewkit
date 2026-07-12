@@ -1,0 +1,43 @@
+{
+  "name": "crewkit",
+  "version": "0.7.0",
+  "description": "Multi-role Agent collaboration framework — PM orchestrates BA/Architect/UX/Coder/Tester pipeline with document persistence, role-isolated memory, and Human Gates",
+  "keywords": [
+    "claude-code",
+    "agent-orchestration",
+    "project-management",
+    "code-review",
+    "testing",
+    "documentation",
+    "multi-agent",
+    "tdd"
+  ],
+  "author": {
+    "name": "Webster Yuan"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webster-yuan/crewkit.git"
+  },
+  "homepage": "https://github.com/webster-yuan/crewkit#readme",
+  "bugs": {
+    "url": "https://github.com/webster-yuan/crewkit/issues"
+  },
+  "files": [
+    "agent.yaml",
+    "SKILL.md",
+    "SKILL.zh.md",
+    "CLAUDE.md",
+    "README.md",
+    "README.zh.md",
+    "LICENSE",
+    "VERSION",
+    "agents/",
+    "commands/",
+    "references/",
+    "templates/",
+    "install.sh",
+    "install.ps1"
+  ]
+}

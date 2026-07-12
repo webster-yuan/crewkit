@@ -67,7 +67,6 @@ PM 判级 → Gate 0 (确认范围)
 | 交互设计 | UX | `docs/ux/<feature>-journey.md` + `docs/ba/prototype/<feature>.html` |
 | 实现方案 | Coder | `docs/coder/<feature>.md` |
 | 测试 | Tester | `docs/tester/<feature>.md` + `docs/tester/e2e/<feature>.test.ts` |
-| Worker 完成通知 | — | `docs/pm/from-<role>/<YYYY-MM-DD>-done.md` |
 | 审计 | — | `docs/pm/from-review/<date>-audit.md` |
 
 ---

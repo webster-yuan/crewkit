@@ -31,3 +31,18 @@
 ---
 
 ## 追加记录
+
+<!-- 示例:
+## 2026-07-12 — admin-panel 架构设计
+
+@see: docs/architect/admin-panel.md
+
+### Discovered
+- 现有 JWT 中间件可复用，无需新认证方案
+
+### Reusable
+- RBAC 权限模型可套用到其他管理模块
+
+### Watch
+- 导出服务限流需与 infra 团队确认
+-->

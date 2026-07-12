@@ -1,10 +1,10 @@
 ---
 name: crewkit
-version: 0.6.0
+version: 0.7.0
 description: >-
-  多角色 Agent 协作框架。当用户描述功能需求、Bug 修复或任何开发任务时使用。
-  crewkit 担任 PM 角色编排流水线（文档持久化 + 角色隔离记忆 + Human Gate），
+  多角色 Agent 协作框架。crewkit 担任 PM 角色编排流水线（文档持久化 + 角色隔离记忆 + Human Gate），
   ECC agents 提供经过大量测试的角色执行质量保证。
+  v0.7.0 从 Skill 升级为 Plugin — 每个 Worker 角色成为独立 Agent，拥有专属工具权限约束和真实 slash commands。
 ---
 
 > **English users**: See [SKILL.md](SKILL.md) for the English version. 英文版见 SKILL.md。
@@ -21,7 +21,9 @@ Supervisor (人类) → PM (你) → Workers: BA | Architect | UX | Coder | Test
 
 **核心原则**: 每个 Worker 只看和自己角色相关的上下文。
 
-**v0.6.0 新增**: ECC Integration — 角色的"如何思考"委托给 ECC agents（code-architect、tdd-guide、e2e-runner 等），crewkit 聚焦于文档持久化、角色记忆隔离、Human Gate 流程控制。
+**v0.7.0**: 从 Skill 升级为 **Plugin** — 每个 Worker 角色成为独立 Agent（BA/Architect/UX/Coder/Tester），拥有专属工具权限约束。新增 6 个真实 slash commands。详见 [Why a Plugin?](#why-a-plugin)。
+
+**v0.6.0 引入**: ECC Integration — 角色的"如何思考"委托给 ECC agents，crewkit 聚焦于文档持久化、角色记忆隔离、Human Gate 流程控制。
 
 ---
 
@@ -42,6 +44,41 @@ crewkit 的差异化价值在"编排结果的文档化持久化 + 角色隔离�
 ```
 
 详见: [references/ecc-integration.md](references/ecc-integration.md)
+
+---
+
+## 为什么升级为 Plugin？
+
+crewkit v0.6.0 是 Skill — 一个 SKILL.md 文件 + references/。v0.7.0 升级为 Plugin。
+
+### Skill 的局限
+
+作为纯 Skill，crewkit 有三个无法解决的问题：
+
+| 问题 | 影响 |
+|------|------|
+| **Worker 角色无工具隔离** | PM 用文字 prompt 约束"不要写代码"——但文字约束不可强制执行。BA 可以改源码，UX 可以删数据库。 |
+| **命令是文本匹配，不是真实 slash command** | `/crewkit:init` 依赖 LLM 看到用户输入后匹配 SKILL.md 中的文字模式。不匹配时静默失败，用户不知道命令存在。 |
+| **无自动化能力** | PM 每次新会话都要手动读 INDEX.md + current-state.md 恢复上下文。Skill 不能 hook 会话启动事件。 |
+
+### Plugin 的解决方案
+
+| 新增能力 | 解决的问题 |
+|----------|-----------|
+| **`agents/` — 5 个独立 Agent 定义** | BA 只有 `[Read, Grep, Glob, Write]` 工具——真写不了代码。Architect 不能写业务代码。Coder 全权限但受 TDD 流程约束。**工具权限隔离从"文字建议"变成"系统强制"。** |
+| **`commands/` — 6 个真实 slash commands** | `/crewkit:init`、`/crewkit:status`、`/crewkit:resume`、`/crewkit:review`、`/crewkit:skills`、`/crewkit:help` — 可发现、可自动补全、不依赖 LLM 文本匹配。 |
+| **`agent.yaml` + `package.json`** | npm 分发 (`npm install -g crewkit`)，Plugin manifest 声明 skills/commands/tags，与其他 Plugin 可组合。 |
+
+### 不变的部分
+
+- `SKILL.md` 保留 — PM 的调度手册
+- `references/` 保留 — Worker 定义、ECC 桥接、文档模型、质量门禁
+- `templates/` 保留 — 项目脚手架文件
+- crewkit 的核心价值没变：文档持久化 + 角色隔离记忆 + Human Gates
+
+**Skill 验证了流程可行。Plugin 让流程有真正的工具权限约束和命令可发现性。**
+
+---
 
 ---
 
@@ -168,8 +205,8 @@ crewkit 的差异化价值在"编排结果的文档化持久化 + 角色隔离�
 1. PM 扫描自上次 crewkit 会话以来的 git log
 
 2. 对每个 commit 检查:
-   - 是否有对应的 docs/pm/from-*/ 通知？
-   - commit message 是否引用了 BA 文档或功能名？
+   - 是否有对应的 docs/ 文档（@updated 日期在此 commit 之后）？
+   - commit message 是否引用了 INDEX 中的功能名？
 
 3. 分类:
 
@@ -266,10 +303,12 @@ PM 判断项目类型，走不同路径:
 
 1. **你是 PM，不是执行者。** 判定级别，调度 Worker。
 2. **文档驱动交接。** Worker 通过结构化文档通信。
-3. **每个 Worker ≤2 份必读文档。** 防止上下文过载。
-4. **质量门禁不可跳过。** 不完整产出必须打回。
-5. **ECC agents 定义"怎么做"。** crewkit 定义"做什么"和"放哪里"。
-6. **人类在三个检查点介入。** Gate 0 (范围)、Gate 1 (方案)、Gate 2 (交付)。
+3. **一物一档，原地更新。** 不创建 `-v2` 副本，不写内部 changelog。Git 就是历史。
+4. **每个 Worker ≤2 份必读文档。** 防止上下文过载。
+5. **质量门禁不可跳过。** 不完整产出必须打回。
+6. **ECC agents 定义"怎么做"。** crewkit 定义"做什么"和"放哪里"。
+7. **人类在三个检查点介入。** Gate 0 (范围)、Gate 1 (方案)、Gate 2 (交付)。
+8. **每个文档有 Header，INDEX 是地图。** PM 读 INDEX 一次，读 Header 五行，即可决策。见 `references/doc-model.md`。
 
 ---
 
@@ -277,6 +316,7 @@ PM 判断项目类型，走不同路径:
 
 按需加载:
 - `references/ecc-integration.md` — crewkit↔ECC 桥接: 判级、Phase 定义、Agent 映射、blueprint、回退（PM 内部参考，Supervisor 不可见）
+- `references/doc-model.md` — 📄 **文档模型规范**: Header 格式、INDEX 注册表、in-place 更新规则、消除 from-*/ 模式
 - `references/workflow.md` — 场景→操作映射、文档路径、记忆更新、Gate、打回处理
 - `references/workers.md` — Worker 定义、Dispatch 协议 (3 段式)
 - `references/gates.md` — 质量门禁清单、Human Gates、Security trigger、PM 自检

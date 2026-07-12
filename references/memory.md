@@ -1,6 +1,7 @@
 # Memory System — 跨会话记忆
 
 > Worker 跨会话记忆持久化系统。每个 Worker 角色有专属的记忆文件，用于在多次会话间积累和复用知识。
+> **文档模型（Header/INDEX/in-place 更新）见 [doc-model.md](doc-model.md)。**
 
 ---
 
@@ -10,6 +11,7 @@
 - **追加式更新**: 新发现追加到对应章节，不覆盖历史
 - **PM 只读汇总**: PM 启动新 Worker 前读取对应记忆文件，注入到 Worker 上下文
 - **定期清理**: 每个记忆文件标注"知识半衰期"，过期条目由 PM 在后续会话清理
+- **交叉引用**: 每条记忆记录标注 `@see` 关联的产物文档路径
 
 ---
 
@@ -34,10 +36,12 @@ memory/
 
 ## 记忆写入规则
 
-每个 Worker 完成任务后，在写 `docs/pm/from-<role>/<date>-done.md` 的同时，追加更新自己的记忆文件:
+每个 Worker 完成任务后，追加更新自己的记忆文件：
 
 ```markdown
 ## <YYYY-MM-DD> — <本次任务简述>
+
+@see: docs/<role>/<feature>.md
 
 ### 新发现 (Discovered)
 - 发现了什么约束/限制
@@ -54,6 +58,12 @@ memory/
 - 即将过期的假设 (如"这个 API 下个版本会变")
 ```
 
+**`@see` 是必填项**——指向本次任务对应的产物文档。这使记忆条目和产物文档之间建立双向链接：
+- 从记忆 → 文档：知道这条经验来自哪个功能
+- 从文档（Header `@deps`）→ 记忆：知道这个功能踩过什么坑
+
+**不再在记忆写入时创建 `docs/pm/from-<role>/<date>-done.md`**。Worker 完成通知由 Header `@updated` + `current-state.md` 状态变更替代。
+
 ---
 
 ## PM 读取时机
@@ -62,6 +72,7 @@ memory/
 |------|---------|------|
 | **派发 Worker 前** | 对应 `memory/roles/<role>.memory.md` 最近 3 条 | 注入 Worker prompt 作为参考上下文 |
 | **新会话启动** | `memory/session/current-state.md` | 恢复上下文: 上次进行到哪、谁在等什么 |
+| **新会话启动** | `docs/INDEX.md` | 了解所有文档和功能的全貌 |
 | **做同类需求** | 搜索关键词匹配的历史记忆条目 | 复用过去的调研结论和设计决策 |
 
 ---
@@ -71,12 +82,13 @@ memory/
 新会话启动时 (或 PM 调用 `/crewkit:resume` 时)，PM 执行:
 
 ```
-1. 读取 memory/session/current-state.md
-2. 解析"活跃需求"表 → 了解哪些需求在进行中
-3. 解析"阻塞项" → 了解什么卡住了
-4. 解析"最近完成" → 了解上次做了什么
-5. 确定"下一检查点" → 第一个动作是什么
-6. 向 Supervisor 汇报: "上次我们做到 X，现在 Y 在等 Z。下一步是..."
+1. 读取 docs/INDEX.md → 了解所有功能及其文档状态
+2. 读取 memory/session/current-state.md
+3. 解析"活跃需求"表 → 了解哪些需求在进行中
+4. 解析"阻塞项" → 了解什么卡住了
+5. 解析"最近完成" → 了解上次做了什么
+6. 确定"下一检查点" → 第一个动作是什么
+7. 向 Supervisor 汇报: "上次我们做到 X，现在 Y 在等 Z。下一步是..."
 ```
 
 ---
@@ -172,5 +184,6 @@ PM 在状态更新时记录耗时:
 
 ## 相关文件
 
-- PM 调度流程 → 见 `references/workflow.md`
-- Worker 协作规则 → 见 `references/collaboration.md`
+- 文档模型规范 → [doc-model.md](doc-model.md)
+- PM 调度流程 → [workflow.md](workflow.md)
+- Worker 协作规则 → [collaboration.md](collaboration.md)
